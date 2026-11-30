@@ -388,6 +388,64 @@ describe("barcode lookup", () => {
   });
 });
 
+describe("PrijsProfeet does not hold up a product Open Food Facts already knows", () => {
+  const ppRow: OfferRow = {
+    retailer: "jumbo",
+    sourceProductId: "j1",
+    productName: "Calvé Pindakaas",
+    brand: "Calvé",
+    ean: CALVE,
+    quantity: "350 g",
+    promotionStatus: "unknown",
+    sourceUrl: "https://www.jumbo.com/producten/calve",
+  };
+
+  it("answers with Open Food Facts when PrijsProfeet is slower than the grace period", async () => {
+    let finish: (value: { ok: true; image: null; rows: OfferRow[]; cached: false }) => void = () => undefined;
+    const slowStore = new Promise<{ ok: true; image: null; rows: OfferRow[]; cached: false }>((resolve) => {
+      finish = resolve;
+    });
+    const lookup = createBarcodeLookup(
+      { userAgent: "Karrie/1.0 (https://karrieapp.onrender.com)", storeImages: { find: () => slowStore }, storeGraceMs: 5 },
+      async () => offResponse(OFF_CALVE),
+      () => 1_000_000,
+      async () => undefined,
+    );
+    const result = await lookup.lookup(CALVE, { allowWeb: true });
+    expect(result).toMatchObject({ ok: true, lookupSource: "open_food_facts", answer: { status: "off-exact", product: { brand: "Calvé" } } });
+    finish({ ok: true, image: null, rows: [ppRow], cached: false });
+  });
+
+  it("still lets PrijsProfeet win when it answers within the grace period", async () => {
+    const lookup = createBarcodeLookup(
+      {
+        userAgent: "Karrie/1.0 (https://karrieapp.onrender.com)",
+        storeImages: { find: async () => ({ ok: true, image: null, rows: [ppRow], cached: false }) },
+        storeGraceMs: 1_000,
+      },
+      async () => offResponse(OFF_CALVE),
+      () => 1_000_000,
+      async () => undefined,
+    );
+    expect(await lookup.lookup(CALVE, { allowWeb: true })).toMatchObject({ ok: true, lookupSource: "prijsprofeet", answer: { source: { name: "Jumbo" } } });
+  });
+
+  it("waits for PrijsProfeet when Open Food Facts does not know the code", async () => {
+    const otherRow = { ...ppRow, ean: OTHER, productName: "Jumbo Pindakaas", brand: "Jumbo" };
+    const lookup = createBarcodeLookup(
+      {
+        userAgent: "Karrie/1.0 (https://karrieapp.onrender.com)",
+        storeImages: { find: () => new Promise((resolve) => setTimeout(() => resolve({ ok: true, image: null, rows: [otherRow], cached: false }), 30)) },
+        storeGraceMs: 5,
+      },
+      async () => offResponse(null, 404),
+      () => 1_000_000,
+      async () => undefined,
+    );
+    expect(await lookup.lookup(OTHER, { allowWeb: false })).toMatchObject({ ok: true, lookupSource: "prijsprofeet" });
+  });
+});
+
 describe("POST /api/products/barcode", () => {
   let server: Server | null = null;
   const logs: Record<string, unknown>[] = [];

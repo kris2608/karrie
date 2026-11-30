@@ -101,6 +101,10 @@ export function PhotoFlow({ ref, items, onDone }: PhotoFlowProps) {
     stepKind.current = step.kind;
   }, [step.kind]);
 
+  useEffect(() => {
+    vision.warmUp();
+  }, []);
+
   const challenge = discovering ? challengeFor(discoveredCount(adventure && adventure.phase !== "done" ? adventure : null)) : undefined;
 
   function start(next: AdventureItem | undefined, discover: boolean) {
@@ -112,7 +116,7 @@ export function PhotoFlow({ ref, items, onDone }: PhotoFlowProps) {
     scan.current = null;
     gate.current.reset();
     setBarcodeStatus(null);
-    if (!next) vision.warmUp();
+    vision.warmUp();
     setStep({ kind: "camera" });
     // Count every camera open (discover and item scan); previously item opens skipped this.
     trackEvent({ name: "scanner_opened" }, `scanner-open:${session.current}`);
@@ -160,13 +164,19 @@ export function PhotoFlow({ ref, items, onDone }: PhotoFlowProps) {
     return next;
   }
 
+  /** Kick off the API call as soon as the live reader first sees a code. */
+  function prefetchBarcode(ean: string) {
+    if (stepKind.current !== "camera") return;
+    startLookup(ean);
+  }
+
   /** Anonymous count of a successful identification; the code itself only keys the once-per-session check. */
   function countBarcode(ean: string, outcome: BarcodeOutcome) {
     const source = barcodeSource(outcome);
     if (source) trackEvent({ name: "product_recognized", data: { method: "barcode", source } }, `${session.current}:${ean}`);
   }
 
-  function countBarcodeResult(ean: string, outcome: BarcodeOutcome) {
+  function countBarcodeResult(ean: string, outcome: BarcodeOutcome, started: number) {
     const outcomeName =
       outcome.status === "found" || outcome.status === "mine"
         ? "success"
@@ -179,7 +189,14 @@ export function PhotoFlow({ ref, items, onDone }: PhotoFlowProps) {
     const lookup = barcodeLookupAnalytics(outcome);
     if (lookup) {
       trackEvent(
-        { name: "barcode_lookup_result", data: { source: lookup.source as BarcodeLookupSource, outcome: lookup.outcome } },
+        {
+          name: "barcode_lookup_result",
+          data: {
+            source: lookup.source as BarcodeLookupSource,
+            outcome: lookup.outcome,
+            latency_bucket: latencyBucket(Date.now() - started),
+          },
+        },
         `barcode-lookup:${session.current}:${ean}`,
       );
     }
@@ -191,10 +208,11 @@ export function PhotoFlow({ ref, items, onDone }: PhotoFlowProps) {
     if (read === "held") return;
     if (read === "new") playBeep();
     const current = startLookup(ean);
+    const started = Date.now();
     setBarcodeStatus("looking");
     void current.outcome.then((outcome) => {
       if (scan.current !== current) return;
-      if (stepKind.current === "camera") countBarcodeResult(ean, outcome);
+      if (stepKind.current === "camera") countBarcodeResult(ean, outcome, started);
       if (identified(outcome)) {
         if (stepKind.current === "camera") countBarcode(ean, outcome);
         setStep((now) => (now.kind === "camera" ? { kind: "result", draft: mergeDraft(known(ean, outcome)) } : now));
@@ -217,8 +235,9 @@ export function PhotoFlow({ ref, items, onDone }: PhotoFlowProps) {
       // A barcode in the picture can identify the product without asking OpenAI.
       const ean = await decodeStill(fromGallery).catch(() => null);
       if (ean) {
+        const started = Date.now();
         const outcome = await startLookup(ean).outcome;
-        countBarcodeResult(ean, outcome);
+        countBarcodeResult(ean, outcome, started);
         if (identified(outcome)) {
           countBarcode(ean, outcome);
           playBeep();
@@ -369,7 +388,7 @@ export function PhotoFlow({ ref, items, onDone }: PhotoFlowProps) {
             scanBarcodes={!liveTarget}
             barcodeStatus={barcodeStatus}
             added={added}
-            onBarcode={barcode}
+            onBarcode={barcode} onBarcodePrefetch={prefetchBarcode}
             onManual={manual}
             onCapture={(next) => void captured(next)}
             onGallery={() => galleryRef.current?.click()}

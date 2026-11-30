@@ -10,7 +10,7 @@
 
 | Event | Properties | Notes |
 |-------|------------|--------|
-| `barcode_lookup_result` | `source`, `outcome` | Server `lookupSource` + device mapping |
+| `barcode_lookup_result` | `source`, `outcome`, `latency_bucket` | Server `lookupSource` + device mapping + wait after the code was confirmed |
 | `adventure_first_item_found` | `item_count` | Once per adventure |
 | `adventure_resumed` | `phase` | Home continue CTA only |
 | `bonus_offered` / `bonus_skipped` | `kind` | Presented / explicit skip |
