@@ -27,6 +27,8 @@ type PhotoCameraProps = {
   /** The product just added with "Toevoegen en verder scannen"; shown briefly instead of the hint. */
   added?: { text: string; token: number } | null;
   onBarcode: (ean: string) => void;
+  /** Start the product lookup as soon as a code is first seen. */
+  onBarcodePrefetch?: (ean: string) => void;
   /** Fill it in by hand, keeping the scanned code. */
   onManual: () => void;
   onCapture: (photo: ProcessedPhoto) => void;
@@ -40,9 +42,12 @@ const BARCODE_TEXT: Record<Exclude<BarcodeStatus, null>, string> = {
   failed: "Opzoeken lukt nu niet. Maak een foto van de voorkant.",
 };
 
+/** After this wait, tell the parent the API may still be waking up. */
+export const LOOKUP_SLOW_AFTER_MS = 2_000;
+
 type CameraStatus = "opening" | "live" | "capturing" | CameraProblem;
 
-export function PhotoCamera({ title, hint, localOnly, busy, slow, preview, scanBarcodes, barcodeStatus, added, onBarcode, onManual, onCapture, onGallery, onClose }: PhotoCameraProps) {
+export function PhotoCamera({ title, hint, localOnly, busy, slow, preview, scanBarcodes, barcodeStatus, added, onBarcode, onBarcodePrefetch, onManual, onCapture, onGallery, onClose }: PhotoCameraProps) {
   const reduced = useReducedMotion() ?? false;
   const videoRef = useRef<HTMLVideoElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -60,7 +65,18 @@ export function PhotoCamera({ title, hint, localOnly, busy, slow, preview, scanB
   });
 
   const scanning = scanBarcodes && status === "live" && !busy;
-  useBarcode({ videoRef, active: scanning, session: attempt, onDetect: onBarcode, onSighting: setSighting });
+  useBarcode({ videoRef, active: scanning, session: attempt, onDetect: onBarcode, onSighting: setSighting, onPrefetch: onBarcodePrefetch });
+
+  const [lookupSlow, setLookupSlow] = useState(false);
+  useEffect(() => {
+    if (barcodeStatus !== "looking") {
+      setLookupSlow(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setLookupSlow(true), LOOKUP_SLOW_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [barcodeStatus]);
+
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -163,12 +179,19 @@ export function PhotoCamera({ title, hint, localOnly, busy, slow, preview, scanB
           </div>
         )}
         {!problem && !busy && scanBarcodes && barcodeStatus === "looking" && (
-          <p className="camera-added" data-testid="camera-barcode">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            {BARCODE_TEXT.looking}
-          </p>
+          <div className="scanner-hint-block">
+            <p className="camera-added" data-testid="camera-barcode">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              {BARCODE_TEXT.looking}
+            </p>
+            {lookupSlow && (
+              <small className="camera-slow" data-testid="camera-lookup-slow">
+                Karrie wordt even wakker. Dit kan een halve minuut duren.
+              </small>
+            )}
+          </div>
         )}
         {!problem && !busy && scanBarcodes && barcodeStatus && barcodeStatus !== "looking" && (
           <p className="camera-barcode" data-testid="camera-barcode">

@@ -74,6 +74,8 @@ export const BARCODE_RULES = {
   cacheEntries: 5_000,
   webPages: 3,
   pageBytes: 900_000,
+  /** Once Open Food Facts has named the product, don't wait longer than this for PrijsProfeet. */
+  storeGraceMs: 800,
 };
 
 export const OFF_FIELDS = [
@@ -323,6 +325,8 @@ export type BarcodeConfig = {
   >;
   /** PrijsProfeet exact-EAN lookup (all retailers); asked together with Open Food Facts. */
   storeImages?: Pick<StoreImageLookup, "find">;
+  /** Test override for BARCODE_RULES.storeGraceMs. */
+  storeGraceMs?: number;
 };
 
 class OffError extends Error {
@@ -332,6 +336,24 @@ class OffError extends Error {
   ) {
     super(`off ${status}`);
   }
+}
+
+/** Resolves with the promise value, or undefined if it takes longer than `ms`. The promise keeps running. */
+function firstOrTimeout<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  if (ms <= 0) return promise;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(undefined), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
 }
 
 export function createBarcodeLookup(config: BarcodeConfig, fetchImpl: Fetch = fetch, now: () => number = Date.now, sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))) {
@@ -520,8 +542,10 @@ export function createBarcodeLookup(config: BarcodeConfig, fetchImpl: Fetch = fe
       offFailed = true;
       failures.push(error instanceof OffError ? `off:http-${error.status}` : "off:unreachable");
     }
-    const store = await storePromise;
     const off = raw ? fromOff(ean, raw) : null;
+    // OFF already has a name or photo: a slow PrijsProfeet call should not hold the product screen.
+    const grace = config.storeGraceMs ?? BARCODE_RULES.storeGraceMs;
+    const store = off ? ((await firstOrTimeout(storePromise, grace)) ?? { rows: [] }) : await storePromise;
     const fromPp = fromPrijsProfeet(ean, store.rows);
 
     if (fromPp) {

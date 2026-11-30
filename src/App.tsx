@@ -9,6 +9,7 @@ import { ReviewScreen } from "./features/review/ReviewScreen";
 import { SharedListBoot } from "./features/share/SharedListBoot";
 import { ShopScreen } from "./features/shop/ShopScreen";
 import { PwaUpdate } from "./pwa/PwaUpdate";
+import { useApiWarmup } from "./services/apiWarmup";
 import { AdventureProvider } from "./state/AdventureContext";
 
 function ScrollReset() {
@@ -20,6 +21,7 @@ function ScrollReset() {
 }
 
 export function App() {
+  useApiWarmup();
   return (
     <BrowserRouter>
       <MotionConfig reducedMotion="user">

@@ -34,7 +34,7 @@ Compare:
 
 - `scanner_opened`
 - `scanner_result` → break down by `method` (`barcode` | `photo`) and `outcome` (`success` | `not_found` | `error` | `offline`)
-- `barcode_lookup_result` → break down by `source` and `outcome`
+- `barcode_lookup_result` → break down by `source`, `outcome` and `latency_bucket` (`0-2s` | `2-5s` | `5-15s` | `15s+`)
 
 `source` values (confirmed pathway only):
 

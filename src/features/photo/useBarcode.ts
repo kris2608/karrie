@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { canonicalEan } from "../../domain/ean";
 import type { BandGeometry, BarcodePoint } from "./barcodeGeometry";
 import { barcodeReader, createConfirmation, drawBand, READER_RULES } from "./barcodeReader";
 
@@ -17,21 +18,27 @@ type BarcodeOptions = {
   onDetect: (ean: string) => void;
   /** Fires on every successful live decode (even before confirmation); null when nothing was seen. */
   onSighting?: (sighting: BarcodeSighting | null) => void;
+  /** First time this session sees a code, so the lookup can start before the two-hit confirmation. */
+  onPrefetch?: (ean: string) => void;
 };
 
 /**
  * Reads barcodes from the live preview a few times a second. Frames are drawn to a canvas
  * on the device and never leave it; only a confirmed code is reported.
  */
-export function useBarcode({ videoRef, active, session, onDetect, onSighting }: BarcodeOptions) {
+export function useBarcode({ videoRef, active, session, onDetect, onSighting, onPrefetch }: BarcodeOptions) {
   const callback = useRef(onDetect);
   callback.current = onDetect;
   const sight = useRef(onSighting);
   sight.current = onSighting;
+  const prefetch = useRef(onPrefetch);
+  prefetch.current = onPrefetch;
+  const prefetched = useRef(new Set<string>());
   const confirmation = useRef(createConfirmation());
 
   useEffect(() => {
     confirmation.current = createConfirmation();
+    prefetched.current = new Set();
   }, [session]);
 
   useEffect(() => {
@@ -55,6 +62,13 @@ export function useBarcode({ videoRef, active, session, onDetect, onSighting }: 
           if (cancelled) return;
           if (hit?.points && hit.points.length >= 2) sight.current?.({ points: hit.points, band });
           else sight.current?.(null);
+          if (hit?.code && prefetch.current) {
+            const early = canonicalEan(hit.code, hit.format);
+            if (early && !prefetched.current.has(early)) {
+              prefetched.current.add(early);
+              prefetch.current(early);
+            }
+          }
           const ean = confirmation.current(hit);
           if (cancelled) return;
           if (ean) callback.current(ean);
