@@ -26,6 +26,9 @@ import { attributionEventData } from "../../services/campaignAttribution";
 import { InstallCard } from "../install/InstallCard";
 import { VoiceOptInSheet } from "../shop/VoiceOptInSheet";
 import { ListsSheet } from "../lists/ListsSheet";
+import { useStartHunt } from "../shop/useStartHunt";
+import { ItemArt } from "../../components/ItemArt";
+import { listName } from "../../state/reducer";
 import { AboutKarrie } from "./AboutKarrie";
 import { HowKarrieWorks } from "./HowKarrieWorks";
 import { PrivacyInfo } from "./PrivacyInfo";
@@ -88,6 +91,7 @@ export function HomeScreen() {
   }, [introOpen]);
 
   const firstHome = needsIntro(state);
+  const hunt = useStartHunt("home");
 
   useEffect(() => {
     if (firstHome) trackFirstHomeViewed();
@@ -236,9 +240,32 @@ export function HomeScreen() {
               Verder speuren
             </PressButton>
           ) : null}
+          {draft && !shopping && adventure && (
+            <section className="home-resume" data-testid="home-resume-card" aria-label="Je lijstje">
+              <div className="home-resume-head">
+                <span className="home-resume-art" aria-hidden="true">
+                  {adventure.items.slice(0, 3).map((item) => (
+                    <ItemArt key={item.id} item={item} />
+                  ))}
+                </span>
+                <span className="home-resume-text">
+                  <strong>{listName(adventure) ?? adventure.name}</strong>
+                  <small>
+                    {adventure.items.length} {adventure.items.length === 1 ? "product" : "producten"}
+                  </small>
+                </span>
+              </div>
+              <PressButton variant="primary" size="l" wide data-testid="start-from-home" onClick={() => hunt.start()}>
+                Start speurtocht
+              </PressButton>
+              <button type="button" className="text-button" data-testid="resume-adventure" onClick={resumeAdventure}>
+                Verder met lijstje
+              </button>
+            </section>
+          )}
           <PressButton
-            variant={shopping ? "secondary" : "primary"}
-            size={shopping ? "m" : "l"}
+            variant={shopping || draft ? "secondary" : "primary"}
+            size={shopping || draft ? "m" : "l"}
             wide
             data-testid="new-adventure"
             ref={newRef}
@@ -246,11 +273,6 @@ export function HomeScreen() {
           >
             Nieuw avontuur
           </PressButton>
-          {draft && !shopping && (
-            <PressButton variant="secondary" wide data-testid="resume-adventure" onClick={resumeAdventure}>
-              Verder met lijstje
-            </PressButton>
-          )}
           <InstallCard />
         </motion.div>
       )}
@@ -304,6 +326,7 @@ export function HomeScreen() {
 
       <Toast notice={undo.notice} onDismiss={undo.dismiss} />
 
+      {hunt.voiceSheet}
       <VoiceOptInSheet
         open={practiceAsk}
         onAnswer={(enabled) => {

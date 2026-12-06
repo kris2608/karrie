@@ -46,3 +46,7 @@ export function mergeCategoryOrder(_stored?: unknown): CategoryId[] {
 export function categoryLabel(id: CategoryId): string {
   return CATEGORIES.find((category) => category.id === id)?.label ?? id;
 }
+
+export function categoryLabelShort(id: CategoryId): string {
+  return CATEGORIES.find((category) => category.id === id)?.short ?? id;
+}

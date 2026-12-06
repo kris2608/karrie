@@ -3109,3 +3109,48 @@ a.settings-link { text-decoration: none; color: inherit; }
   .item-row.is-pressing { transform: none; }
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
 }
+
+/* --- Voorstel: lijstje → speurtocht --- */
+.dock-review.dock-fixed { flex-direction: column; align-items: stretch; gap: var(--space-1); }
+.dock-review.dock-fixed > .start-big { flex: none; width: 100%; display: grid; justify-items: center; align-content: center; gap: 0; min-height: 66px; padding: var(--space-2) var(--space-4); }
+.start-big-label { font-size: 1.2rem; font-weight: 900; line-height: 1.1; }
+.start-big-sub { font-size: 0.8rem; font-weight: 800; opacity: 0.92; line-height: 1.2; }
+.dock-save { align-self: center; min-height: 40px; padding: 0 var(--space-4); color: var(--ink-soft); font-weight: 800; }
+.screen-review { padding-bottom: calc(var(--safe-bottom) + 190px); }
+.lists-row-start { grid-column: 2 / span 2; grid-row: 2; align-self: end; justify-self: end; min-height: 40px; padding: 0 var(--space-5); font-size: 0.95rem; }
+.home-resume {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-l);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+.home-resume-head { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.home-resume-art { display: flex; flex: none; }
+.home-resume-art .product-art { width: 40px; filter: none; }
+.home-resume-art .product-art + .product-art { margin-left: -12px; }
+.home-resume-text { display: grid; min-width: 0; text-align: left; }
+.home-resume-text strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 900; }
+.home-resume-text small { color: var(--ink-soft); font-size: var(--text-label); font-weight: 800; }
+.home-actions .home-resume .pbtn-primary { margin-bottom: 0; }
+
+/* --- Voorstel: tegel voor producten zonder foto of tekening --- */
+.fallback-tile {
+  container-type: inline-size;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  aspect-ratio: 1;
+  border-radius: 22%;
+  background: var(--tile, #ffe9c2);
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.8), 0 3px 0 rgba(120, 72, 20, 0.12);
+  filter: none;
+  overflow: hidden;
+}
+.fallback-emoji { font-size: 54cqw; line-height: 1; }
+.fallback-word { display: none; font-weight: 900; color: var(--ink); line-height: 1; }
+.stage-art .fallback-tile, .item-sheet-art.fallback-tile { gap: 4cqw; }
+.stage-art .fallback-tile { width: auto; height: 100%; margin: 0 auto; max-width: 100%; border-radius: 18%; }
+.stage-art .fallback-emoji, .item-sheet-art .fallback-emoji { font-size: 46cqw; }
+.stage-art .fallback-word, .item-sheet-art .fallback-word { display: block; font-size: 12cqw; letter-spacing: 0.02em; }

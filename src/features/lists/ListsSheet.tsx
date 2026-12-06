@@ -11,6 +11,8 @@ import { useAdventure } from "../../state/AdventureContext";
 import { listName } from "../../state/reducer";
 import { ForgetListSheet } from "../home/ForgetListSheet";
 import { ShareListSheet } from "../share/ShareListSheet";
+import { useStartHunt } from "../shop/useStartHunt";
+import { PressButton } from "../../components/ui/PressButton";
 
 export type ListsSheetProps = {
   open: boolean;
@@ -23,12 +25,14 @@ function ListsRow({
   list,
   active,
   onOpen,
+  onStart,
   onForget,
   onShare,
 }: {
   list: SavedList;
   active: boolean;
   onOpen: () => void;
+  onStart: () => void;
   onForget: () => void;
   onShare: () => void;
 }) {
@@ -65,6 +69,9 @@ function ListsRow({
       <button type="button" className="lists-row-action" data-testid="lists-share" aria-label={`Deel ${label}`} data-no-long-press onClick={onShare}>
         <ShareIcon />
       </button>
+      <PressButton variant="primary" size="s" className="lists-row-start" data-testid="lists-start" aria-label={`Start speurtocht met ${label}`} data-no-long-press onClick={onStart}>
+        Start
+      </PressButton>
       <button type="button" className="lists-row-action lists-row-forget" data-testid="lists-forget" aria-label={`Wis ${label}`} data-no-long-press onClick={onForget}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
@@ -91,6 +98,7 @@ export function ListsSheet({ open, onClose, onOpened }: ListsSheetProps) {
   const [shareList, setShareList] = useState<SavedList | null>(null);
   const [forgetting, setForgetting] = useState<SavedList | null>(null);
   const lists = sortedLists(saved, adventure);
+  const hunt = useStartHunt("lists");
 
   function afterOpen() {
     onClose();
@@ -101,6 +109,11 @@ export function ListsSheet({ open, onClose, onOpened }: ListsSheetProps) {
   function openList(list: SavedList) {
     dispatch({ type: "open-saved", id: list.id });
     afterOpen();
+  }
+
+  function startList(list: SavedList) {
+    onClose();
+    hunt.start(list.id);
   }
 
   function forgetList(list: SavedList) {
@@ -126,6 +139,7 @@ export function ListsSheet({ open, onClose, onOpened }: ListsSheetProps) {
                     list={list}
                     active={adventure?.id === list.id}
                     onOpen={() => openList(list)}
+                    onStart={() => startList(list)}
                     onForget={() => setForgetting(list)}
                     onShare={() => setShareList(list)}
                   />
@@ -135,6 +149,7 @@ export function ListsSheet({ open, onClose, onOpened }: ListsSheetProps) {
           </div>
         </div>
       </Sheet>
+      {hunt.voiceSheet}
       <ShareListSheet open={Boolean(shareList)} source={shareList} onClose={() => setShareList(null)} />
       <ForgetListSheet list={forgetting} onCancel={() => setForgetting(null)} onConfirm={forgetList} />
       <Toast notice={undo.notice} onDismiss={undo.dismiss} />

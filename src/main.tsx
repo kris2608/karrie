@@ -25,6 +25,11 @@ if (isIgBioPath(window.location.pathname)) {
   const landing = igBioLandingEvent(window.location.search);
   if (landing) trackEvent(landing, "landing-view:ig");
   startPwaUpdates();
+  // The free API host sleeps when idle (a cold start takes ~20 s); a tiny ping on open wakes it before the first lookup.
+  const apiOrigin = import.meta.env.VITE_API_ORIGIN ?? "";
+  if (apiOrigin && navigator.onLine) {
+    void fetch(`${apiOrigin.replace(/\/$/, "")}/api/health`, { mode: "no-cors", credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" }).catch(() => undefined);
+  }
 
   createRoot(root).render(
     <StrictMode>
