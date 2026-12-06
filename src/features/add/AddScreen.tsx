@@ -37,6 +37,7 @@ import { catalogSync } from "../../services/catalog/sync";
 import { recognizeList } from "../../state/reducer";
 import { collectRefreshEans, runRefreshEanPacks } from "../../state/refreshEanPacks";
 import { needsIntro } from "../../domain/intro";
+import { CATEGORY_TINT } from "../../domain/categoryTint";
 import { useAdventure } from "../../state/AdventureContext";
 
 type DraftLine = {
@@ -46,21 +47,7 @@ type DraftLine = {
   product: Product | null;
 };
 
-const TINT: Record<CategoryId, string> = {
-  produce: "#dff5cf",
-  bakery: "#ffe9c2",
-  meat: "#ffd5d0",
-  breakfast: "#ffe8c8",
-  deli: "#ffe3c8",
-  dairy: "#d9f0ff",
-  snacks: "#ffd9e8",
-  pantry: "#ffe0da",
-  meals: "#e8f5d9",
-  drinks: "#d4e8ff",
-  frozen: "#dcf3f6",
-  care: "#e8dff8",
-  household: "#ece3ff",
-};
+const TINT = CATEGORY_TINT;
 
 type OnList = { item: AdventureItem; quantity: number };
 
@@ -726,7 +713,8 @@ export function AddScreen() {
             <rect x="5" y="3.5" width="14" height="17" rx="3" fill="none" stroke="currentColor" strokeWidth="2.4" />
             <path d="M9 9h6M9 13h6M9 17h3" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
           </svg>
-          Bekijk lijstje
+          Klaar met kiezen
+          {count > 0 && <span aria-hidden="true">·</span>}
           {count > 0 && (
             <motion.span key={count} className="dock-count" initial={{ scale: 1.6 }} animate={{ scale: 1 }} transition={spring}>
               {count}

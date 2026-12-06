@@ -1,4 +1,5 @@
 import { apiFetch } from "../apiSession";
+import { withQuickRetry } from "./quickRetry";
 import { imageRetailerName, isImageSourceRetailer, type ImageSourceRetailerId } from "../../domain/retailers";
 
 /**
@@ -21,7 +22,7 @@ export type StoreImageOutcome =
   | { status: "limit"; code: string }
   | { status: "error"; code: string };
 
-export const STORE_IMAGE_CLIENT_RULES = { timeoutMs: 15_000 };
+export const STORE_IMAGE_CLIENT_RULES = { timeoutMs: 45_000 };
 
 /** Same allowlist as the server: each retailer's own image host and path. */
 export const RETAILER_IMAGE_HOSTS: Record<ImageSourceRetailerId, { host: string; path: string }> = {
@@ -70,9 +71,12 @@ export type StoreImageClientDeps = {
 };
 
 export function createStoreImageClient(deps: StoreImageClientDeps) {
-  return {
+  const client = {
     /** Only the barcode is sent. Optional listRetailer prefers that supermarket's photo when several exist. */
-    async find(ean: string, listRetailer?: string): Promise<StoreImageOutcome> {
+    find(ean: string, listRetailer?: string): Promise<StoreImageOutcome> {
+      return withQuickRetry(() => client.findOnce(ean, listRetailer));
+    },
+    async findOnce(ean: string, listRetailer?: string): Promise<StoreImageOutcome> {
       if (!deps.online()) return { status: "offline" };
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), STORE_IMAGE_CLIENT_RULES.timeoutMs);
@@ -101,6 +105,7 @@ export function createStoreImageClient(deps: StoreImageClientDeps) {
       }
     },
   };
+  return client;
 }
 
 export type StoreImageClient = ReturnType<typeof createStoreImageClient>;

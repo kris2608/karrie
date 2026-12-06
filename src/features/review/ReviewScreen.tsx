@@ -90,7 +90,8 @@ export function ReviewScreen() {
     }))
     .filter((group) => group.items.length);
 
-  const hasOpen = adventure.items.some((item) => item.status !== "found");
+  const openCount = adventure.items.filter((item) => item.status !== "found").length;
+  const hasOpen = openCount > 0;
   const named = listName(adventure);
   const editing = adventure.items.find((item) => item.id === editId) ?? null;
 
@@ -111,6 +112,7 @@ export function ReviewScreen() {
 
   function start() {
     if (!adventure) return;
+    trackEvent({ name: "adventure_start_clicked", data: { from: "review" } });
     if (!settings.voiceOptInSeen) {
       setVoiceAsk(true);
       return;
@@ -242,14 +244,17 @@ export function ReviewScreen() {
         </button>
       )}
       <div className="dock dock-fixed dock-review">
-        {adventure.phase === "draft" && (
-          <PressButton variant="quiet" size="l" data-testid="save-later" disabled={!hasOpen} onClick={() => setSaving(true)}>
-            Bewaar lijstje
-          </PressButton>
-        )}
-        <PressButton variant="primary" size="l" data-testid="start" disabled={!hasOpen} onClick={start}>
-          {adventure.phase === "shopping" ? "Verder speuren" : "Start speurtocht"}
+        <PressButton variant="primary" size="l" wide className="start-big" data-testid="start" disabled={!hasOpen} onClick={start}>
+          <span className="start-big-label">{adventure.phase === "shopping" ? "Verder speuren" : "Start speurtocht"}</span>
+          <small className="start-big-sub">
+            {adventure.phase === "shopping" ? `${openCount} nog te zoeken` : `${openCount} ${openCount === 1 ? "product" : "producten"} · samen naar de winkel`}
+          </small>
         </PressButton>
+        {adventure.phase === "draft" && (
+          <button type="button" className="text-button dock-save" data-testid="save-later" disabled={!hasOpen} onClick={() => setSaving(true)}>
+            Bewaar lijstje
+          </button>
+        )}
       </div>
 
       <ItemSheet

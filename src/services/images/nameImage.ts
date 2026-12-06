@@ -1,4 +1,5 @@
 import { apiFetch } from "../apiSession";
+import { withQuickRetry } from "./quickRetry";
 import { CATEGORIES } from "../../domain/categories";
 import { parseNameImageLookupKey, parsePrivateLabelLookupKey } from "../../domain/imageIdentity";
 import { imageRetailerName, isImageSourceRetailer } from "../../domain/retailers";
@@ -108,12 +109,15 @@ export type NameImageClientDeps = { fetch: typeof fetch; online: () => boolean; 
 const UNKNOWN: NameAnswer = { classification: "unknown", match: null, alternatives: [] };
 
 export function createNameImageClient(deps: NameImageClientDeps) {
-  return {
+  const client = {
     /**
      * Lookup key may include `|r|{retailer}` for branded scoping, or `private-label|{retailer}|{name}` for
      * private-label-only lookups (see privateLabelLookupKey).
      */
-    async find(key: string): Promise<NameImageOutcome> {
+    find(key: string): Promise<NameImageOutcome> {
+      return withQuickRetry(() => client.findOnce(key));
+    },
+    async findOnce(key: string): Promise<NameImageOutcome> {
       if (!deps.online()) return { status: "offline" };
       const privateLabel = parsePrivateLabelLookupKey(key);
       const scoped = privateLabel ?? parseNameImageLookupKey(key);
@@ -148,6 +152,7 @@ export function createNameImageClient(deps: NameImageClientDeps) {
       }
     },
   };
+  return client;
 }
 
 export type NameImageClient = ReturnType<typeof createNameImageClient>;

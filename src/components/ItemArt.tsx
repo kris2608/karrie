@@ -1,6 +1,10 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { productById } from "../data/catalog";
+import { categoryLabelShort } from "../domain/categories";
+import { CATEGORY_EMOJI, CATEGORY_TINT } from "../domain/categoryTint";
+import { trackEvent } from "../services/analytics";
 import { hasOffPhoto, identityOf, nameImageLookupKey, wantsNameImage, wantsReference, wantsStoreImage } from "../domain/imageIdentity";
-import type { ImageSource, NamePhoto, PackInfo } from "../domain/types";
+import type { CategoryId, ImageSource, NamePhoto, PackInfo } from "../domain/types";
 import type { StoreImage } from "../services/images/storeImage";
 import { useAdventure } from "../state/AdventureContext";
 import { useNameAnswer } from "../storage/nameImages";
@@ -15,7 +19,15 @@ type ArtItem = Pick<
 > & {
   icon: string;
   name: string;
+  /** With a productId outside the bundled catalog, a no-photo item gets a department tile instead of a stand-in drawing. */
+  productId?: string;
+  category?: CategoryId;
 };
+
+/** A typed or scanned product the bundled catalog has no drawing for. */
+export function wantsTile(item: Pick<ArtItem, "productId" | "category">): item is { productId: string; category: CategoryId } {
+  return Boolean(item.category && item.productId && !productById(item.productId));
+}
 
 export function hasPhoto(item: Pick<PackInfo, "imageUrl" | "imageKind" | "photoId">): boolean {
   return item.imageKind === "photo" && Boolean(item.photoId || item.imageUrl);
@@ -107,8 +119,25 @@ export function useArt(item: ArtItem): { pick: ArtPick | null; drawing: string |
   return { pick, drawing, store: pick?.source === "prijsprofeet" ? store : null, name: pick?.source === "name" ? named : null };
 }
 
+function FallbackTile({ category, className }: { category: CategoryId; className?: string }) {
+  return (
+    <span className={className ? `product-art fallback-tile ${className}` : "product-art fallback-tile"} data-source="tile" style={{ ["--tile" as string]: CATEGORY_TINT[category] }}>
+      <span className="fallback-emoji" aria-hidden="true">
+        {CATEGORY_EMOJI[category]}
+      </span>
+      <span className="fallback-word">{categoryLabelShort(category)}</span>
+    </span>
+  );
+}
+
 export function ItemArt({ item, className }: { item: ArtItem; className?: string }) {
   const { pick, drawing } = useArt(item);
+  const tile = !pick && !drawing && wantsTile(item);
+  const shown = pick ? "photo" : drawing ? "drawing" : tile ? "tile" : "stock_drawing";
+  const key = item.productId ?? item.icon;
+  useEffect(() => {
+    trackEvent({ name: "product_image_shown", data: { kind: shown } }, `image-shown:${shown}:${key}`);
+  }, [shown, key]);
 
   if (pick) {
     return (
@@ -124,5 +153,6 @@ export function ItemArt({ item, className }: { item: ArtItem; className?: string
       </span>
     );
   }
+  if (tile && item.category) return <FallbackTile category={item.category} className={className} />;
   return <ProductArt id={item.icon} className={className} />;
 }
