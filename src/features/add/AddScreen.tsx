@@ -713,8 +713,7 @@ export function AddScreen() {
             <rect x="5" y="3.5" width="14" height="17" rx="3" fill="none" stroke="currentColor" strokeWidth="2.4" />
             <path d="M9 9h6M9 13h6M9 17h3" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
           </svg>
-          Klaar met kiezen
-          {count > 0 && <span aria-hidden="true">·</span>}
+          Bekijk lijstje
           {count > 0 && (
             <motion.span key={count} className="dock-count" initial={{ scale: 1.6 }} animate={{ scale: 1 }} transition={spring}>
               {count}
