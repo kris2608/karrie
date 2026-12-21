@@ -156,7 +156,7 @@ describe("ReviewScreen item row", () => {
     expect(add.textContent).toContain("Product toevoegen");
     expect(add.className).toContain("review-quick-add-search");
     expect(screen.getByTestId("scan-products")).toBeTruthy();
-    expect(screen.getByTestId("save-later").getAttribute("aria-label")).toBe("Bewaar lijstje");
+    expect(screen.getByTestId("save-later").textContent).toBe("Bewaar");
     expect(screen.getByTestId("clear-list").textContent).toBe("Lijstje leegmaken");
   });
 });

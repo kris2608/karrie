@@ -27,7 +27,6 @@ import { unlockAudio } from "../../feedback/sound";
 import { voiceController } from "../../services/voice/controller";
 import { markAppUsed } from "../install/installPrompt";
 import { PhotoFlow, type PhotoFlowHandle } from "../photo/PhotoFlow";
-import { SaveIcon } from "../../components/ui/SaveIcon";
 import { ShareIcon } from "../../components/ui/ShareIcon";
 import { roundWarmupPhrases } from "../shop/useShopVoice";
 import { ShareListSheet } from "../share/ShareListSheet";
@@ -39,7 +38,7 @@ import { useHealthierPreflight } from "./useHealthierPreflight";
 const NO_ITEMS: AdventureItem[] = [];
 
 export function ReviewScreen() {
-  const { adventure, saved, stickers = [], completedAdventures = [], settings, dispatch } = useAdventure();
+  const { adventure, saved, settings, dispatch } = useAdventure();
   const navigate = useNavigate();
   const location = useLocation();
   const [editId, setEditId] = useState<string | null>(() => (location.state as { editItem?: string } | null)?.editItem ?? null);
@@ -95,7 +94,6 @@ export function ReviewScreen() {
   const hasOpen = openCount > 0;
   const named = listName(adventure);
   const title = named ?? "Boodschappenlijst";
-  const countLabel = `${openCount} ${openCount === 1 ? "product" : "producten"}`;
   const editing = adventure.items.find((item) => item.id === editId) ?? null;
   const canManage = adventure.phase === "draft" && hasOpen;
 
@@ -183,11 +181,6 @@ export function ReviewScreen() {
           )
         }
       />
-      {adventure.phase === "draft" && saved.length === 0 && stickers.length === 0 && completedAdventures.length === 0 && hasOpen && (
-        <p className="review-context" data-testid="review-context">
-          Klaar om te zoeken? Thuis oefenen mag ook.
-        </p>
-      )}
       {adventure.store && (
         <p className="list-name" data-testid="list-store">
           {adventure.store}
@@ -260,26 +253,14 @@ export function ReviewScreen() {
         </button>
       )}
       <div className="dock dock-fixed dock-review">
-        <p className="review-dock-count" data-testid="review-count">
-          {adventure.phase === "shopping" ? `${openCount} nog te zoeken` : countLabel}
-        </p>
-        <div className="review-dock-actions">
-          {canManage && (
-            <button
-              type="button"
-              className="round-button review-dock-save"
-              data-testid="save-later"
-              aria-label="Bewaar lijstje"
-              title="Bewaar lijstje"
-              onClick={() => setSaving(true)}
-            >
-              <SaveIcon />
-            </button>
-          )}
-          <PressButton variant="primary" className="review-dock-start" data-testid="start" disabled={!hasOpen} onClick={start}>
-            {adventure.phase === "shopping" ? "Verder speuren →" : "Start speurtocht →"}
+        {canManage && (
+          <PressButton variant="quiet" className="review-dock-save" data-testid="save-later" onClick={() => setSaving(true)}>
+            Bewaar
           </PressButton>
-        </div>
+        )}
+        <PressButton variant="primary" className="review-dock-start" data-testid="start" disabled={!hasOpen} onClick={start}>
+          {adventure.phase === "shopping" ? "Verder speuren →" : "Start speurtocht →"}
+        </PressButton>
       </div>
 
       <ItemSheet

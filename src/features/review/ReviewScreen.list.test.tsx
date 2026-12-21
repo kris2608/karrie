@@ -148,11 +148,15 @@ describe("ReviewScreen list overview", () => {
     expect(screen.getByTestId("retailer-albert_heijn")).toBeTruthy();
     expect(screen.getByTestId("retailer-lidl")).toBeTruthy();
     expect(screen.getByTestId("retailer-plus")).toBeTruthy();
-    expect(screen.getByTestId("review-count").textContent).toBe("2 producten");
+    expect(screen.queryByTestId("review-context")).toBeNull();
+    expect(screen.queryByText("Klaar om te zoeken? Thuis oefenen mag ook.")).toBeNull();
+    expect(screen.queryByTestId("review-count")).toBeNull();
+    expect(screen.queryByText("2 producten")).toBeNull();
     expect(screen.getByTestId("start").textContent).toBe("Start speurtocht →");
-    expect(screen.getByTestId("save-later").getAttribute("aria-label")).toBe("Bewaar lijstje");
-    expect(screen.getByTestId("save-later").getAttribute("title")).toBe("Bewaar lijstje");
+    expect(screen.getByTestId("save-later").textContent).toBe("Bewaar");
+    expect(screen.getByTestId("save-later").className).toContain("pbtn-quiet");
     expect(screen.getByTestId("save-later").closest(".dock-review")).toBeTruthy();
+    expect(screen.getByTestId("save-later").compareDocumentPosition(screen.getByTestId("start")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("Lijstje leegmaken")).toBeTruthy();
     expect(screen.queryByText("samen naar de winkel")).toBeNull();
   });
@@ -185,7 +189,7 @@ describe("ReviewScreen list overview", () => {
     expect(screen.getByText("Scanmodus")).toBeTruthy();
   });
 
-  it("opens save from the footer floppy button and clears from the bottom link", () => {
+  it("opens save from the footer Bewaar button and clears from the bottom link", () => {
     renderReview();
     fireEvent.click(screen.getByTestId("save-later"));
     expect(screen.getByText("Lijstje bewaren")).toBeTruthy();
@@ -204,9 +208,12 @@ describe("ReviewScreen list overview", () => {
     expect(screen.getByText("Home")).toBeTruthy();
   });
 
-  it("uses the singular product label for a one-item list", () => {
+  it("keeps the footer free of a product count on a one-item list", () => {
     adventure = { ...draftAdventure, items: [draftAdventure.items[0]] };
     renderReview();
-    expect(screen.getByTestId("review-count").textContent).toBe("1 product");
+    expect(screen.queryByTestId("review-count")).toBeNull();
+    expect(screen.queryByText("1 product")).toBeNull();
+    expect(screen.getByTestId("save-later").textContent).toBe("Bewaar");
+    expect(screen.getByTestId("start").textContent).toBe("Start speurtocht →");
   });
 });
