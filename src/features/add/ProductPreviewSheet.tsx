@@ -4,8 +4,9 @@ import { NutriScoreMark } from "../../components/NutriScoreLogo";
 import { PressButton } from "../../components/ui/PressButton";
 import { Sheet } from "../../components/ui/Sheet";
 import { categoryLabel } from "../../domain/categories";
+import { CATEGORY_TINT } from "../../domain/categoryTint";
 import { productHeading } from "../../domain/productHeading";
-import { retailerName, type RetailerId } from "../../domain/retailers";
+import type { RetailerId } from "../../domain/retailers";
 import type { CategoryId, PackInfo } from "../../domain/types";
 import { namePhotoCredit } from "../../services/images/nameImage";
 import { storeCredit } from "../../services/images/storeImage";
@@ -36,10 +37,6 @@ export type ProductPreviewSheetProps = {
   onForgetMine?: () => void;
   onClose: () => void;
 };
-
-function sparsePack(pack?: PreviewPack) {
-  return !pack?.brand && !pack?.nutrition && !pack?.recognition && !pack?.packageSize && !pack?.ean && !pack?.barcode;
-}
 
 function PreviewAttribution({ pack }: { pack: PreviewPack }) {
   const art = useArt({
@@ -73,13 +70,31 @@ function PreviewAttribution({ pack }: { pack: PreviewPack }) {
   const line = [offLine, photoCredit].filter(Boolean).join(" ");
   if (!line) return null;
   return (
-    <p className="scan-attribution" data-testid="preview-attribution">
+    <p className="scan-attribution pp-attribution" data-testid="preview-attribution">
       {line}
     </p>
   );
 }
 
-/** Read-only look at a user-added product; editing stays on Controleren. */
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18">
+      <path
+        d="M5 7h14M10 7V5h4v2m-7 0 .8 11a1.5 1.5 0 0 0 1.5 1.4h5.4a1.5 1.5 0 0 0 1.5-1.4L17 7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Calm look at a product: art, name, a few facts and one clear action. Editing stays on Controleren;
+ * the only change made here is forgetting a remembered product.
+ */
 export function ProductPreviewSheet({
   open,
   name,
@@ -94,7 +109,6 @@ export function ProductPreviewSheet({
   onForgetMine,
   onClose,
 }: ProductPreviewSheetProps) {
-  const [options, setOptions] = useState(false);
   const [forgetConfirm, setForgetConfirm] = useState(false);
   const heading = productHeading({
     name,
@@ -103,99 +117,95 @@ export function ProductPreviewSheet({
     variant: pack?.recognition?.variant,
   });
   const nutrition = useOffNutrition(pack?.ean, pack?.nutrition);
+  const hasNutri = Boolean(nutrition?.nutriscore);
 
   return (
     <Sheet
       open={open}
       onClose={() => {
-        setOptions(false);
         setForgetConfirm(false);
         onClose();
       }}
       label={`Informatie over ${heading.title}`}
     >
       <div className="product-preview" data-testid="product-preview">
-        <div className="item-sheet-head">
-          <div className="item-sheet-art product-preview-art">{art}</div>
-          <div className="scan-card-text">
-            <h2>{heading.title}</h2>
-            {heading.subtitle && <span>{heading.subtitle}</span>}
-            <NutriScoreMark grade={nutrition?.nutriscore} />
-            <span>{categoryLabel(category)}</span>
-            {mine && <small>Uit Mijn producten</small>}
-            {offer && <OfferTag shown="deal" retailer={offer} />}
-            {quantity > 0 && <small data-testid="preview-qty">{quantity} op de lijst</small>}
+        <header className="pp-hero">
+          <div className="pp-art-wrap" style={{ ["--pp-tint" as string]: CATEGORY_TINT[category] }}>
+            <div className="item-sheet-art product-preview-art pp-art">{art}</div>
+            {hasNutri && (
+              <div className="pp-nutri">
+                <NutriScoreMark grade={nutrition?.nutriscore} />
+              </div>
+            )}
           </div>
-        </div>
-
-        {pack && <PreviewAttribution pack={pack} />}
+          <h2 className="pp-title">{heading.title}</h2>
+          {heading.subtitle && <p className="pp-subtitle">{heading.subtitle}</p>}
+          <div className="pp-pills">
+            <span className="pp-pill pp-pill-category" data-testid="preview-category">
+              {categoryLabel(category)}
+            </span>
+            {mine && <span className="pp-pill pp-pill-mine">Mijn product</span>}
+            {offer && <OfferTag shown="deal" retailer={offer} />}
+          </div>
+        </header>
 
         {quantity > 0 && onDecrease && (
-          <div className="qty-stepper" data-testid="preview-qty-stepper">
-            <button type="button" className="qty-btn" data-testid="preview-qty-minus" aria-label="Eén minder" onClick={onDecrease}>
-              −
-            </button>
-            <span aria-live="polite">{quantity}</span>
-            <button
-              type="button"
-              className="qty-btn"
-              data-testid="preview-qty-plus"
-              aria-label="Nog één"
-              onClick={() => {
-                onAdd();
-              }}
-            >
-              +
-            </button>
+          <div className="pp-qty" data-testid="preview-qty-stepper">
+            <span className="pp-qty-label" data-testid="preview-qty">
+              Op je lijstje
+            </span>
+            <div className="qty-stepper">
+              <button type="button" className="qty-btn" data-testid="preview-qty-minus" aria-label="Eén minder" onClick={onDecrease}>
+                −
+              </button>
+              <span aria-live="polite">{quantity}</span>
+              <button type="button" className="qty-btn" data-testid="preview-qty-plus" aria-label="Nog één" onClick={onAdd}>
+                +
+              </button>
+            </div>
           </div>
         )}
 
-        {sparsePack(pack) && (
-          <p className="sheet-note">Tik Op de lijst om dit product mee te nemen. Meer details kun je later aanpassen onder Controleren.</p>
+        {quantity > 0 ? (
+          <PressButton variant="primary" size="l" wide data-testid="preview-done" onClick={onClose}>
+            Klaar
+          </PressButton>
+        ) : (
+          <PressButton
+            variant="primary"
+            size="l"
+            wide
+            data-testid="preview-add"
+            onClick={() => {
+              onAdd();
+              onClose();
+            }}
+          >
+            Op de lijst
+          </PressButton>
         )}
 
-        {mine && onForgetMine && !options && (
-          <button type="button" className="text-button" data-testid="preview-options" onClick={() => setOptions(true)}>
-            Aanpassen
+        {mine && onForgetMine && !forgetConfirm && (
+          <button type="button" className="pp-forget" data-testid="preview-forget-mine" onClick={() => setForgetConfirm(true)}>
+            <TrashIcon />
+            Verwijder uit Mijn producten
           </button>
         )}
-        {mine && onForgetMine && options && !forgetConfirm && (
-          <div className="preview-options">
-            <PressButton variant="quiet" wide className="pbtn-danger" data-testid="preview-forget-mine" onClick={() => setForgetConfirm(true)}>
-              Vergeet uit Mijn producten
-            </PressButton>
-          </div>
-        )}
-        {mine && onForgetMine && options && forgetConfirm && (
-          <div className="preview-options">
-            <p className="sheet-note">Dit product verdwijnt uit Mijn producten op dit apparaat.</p>
-            <div className="sheet-actions">
-              <PressButton variant="quiet" onClick={() => setForgetConfirm(false)}>
+        {mine && onForgetMine && forgetConfirm && (
+          <div className="pp-confirm" role="group" aria-label="Verwijderen uit Mijn producten">
+            <p>Verdwijnt uit Mijn producten op dit apparaat.</p>
+            <div className="pp-confirm-actions">
+              <PressButton variant="quiet" size="s" onClick={() => setForgetConfirm(false)}>
                 Annuleren
               </PressButton>
-              <PressButton variant="primary" data-testid="preview-forget-confirm" onClick={onForgetMine}>
-                Vergeten
+              <PressButton variant="quiet" size="s" className="pbtn-danger" data-testid="preview-forget-confirm" onClick={onForgetMine}>
+                Verwijderen
               </PressButton>
             </div>
           </div>
         )}
 
-        <div className="sheet-actions">
-          <PressButton variant="quiet" data-testid="preview-close" onClick={onClose}>
-            Sluiten
-          </PressButton>
-          <PressButton
-            variant="primary"
-            data-testid="preview-add"
-            onClick={() => {
-              onAdd();
-              if (quantity === 0) onClose();
-            }}
-          >
-            {quantity > 0 ? "Nog één" : "Op de lijst"}
-          </PressButton>
-        </div>
-        {offer && <p className="sheet-note">In de aanbieding bij {retailerName(offer)}.</p>}
+        {pack && <PreviewAttribution pack={pack} />}
       </div>
     </Sheet>
   );
