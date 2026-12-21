@@ -378,7 +378,7 @@ describe("barcode lookup", () => {
       answer: {
         status: "web-page",
         department: "drinks",
-        product: { name: "Regular", brand: "Pepsi", categories: expect.arrayContaining(["frisdrank", "en:sodas"]) },
+        product: { name: "Pepsi Regular", brand: "Pepsi", categories: expect.arrayContaining(["frisdrank", "en:sodas"]) },
       },
     });
   });

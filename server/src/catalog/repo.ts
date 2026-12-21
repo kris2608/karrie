@@ -467,7 +467,7 @@ export function createCatalogStore(
             const keyPack = packKey(pack);
             const category =
               input.department ??
-              resolveCategory({ tags: input.product.categories, name }) ??
+              resolveCategory({ tags: input.product.categories, name, brand }) ??
               "pantry";
 
             await ensureCategory(db, category);

@@ -231,14 +231,15 @@ export function mergePpWithOff(
     ...(identity.name ? { name: identity.name } : {}),
     ...(identity.brand ? { brand: identity.brand } : {}),
   };
-  const department = resolveCategory({ tags: product.categories, name: product.name });
+  const department = resolveCategory({ tags: product.categories, name: product.name, brand: product.brand });
   return { ...pp, product, ...(department && { department }), ...(storeImage && { storeImage }) };
 }
 
 function withDepartment(answer: BarcodeAnswer): BarcodeAnswer {
   if (answer.status === "none" || !answer.product) return answer;
   const department =
-    answer.department ?? resolveCategory({ tags: answer.product.categories, name: answer.product.name });
+    answer.department ??
+    resolveCategory({ tags: answer.product.categories, name: answer.product.name, brand: answer.product.brand });
   return department ? { ...answer, department } : answer;
 }
 

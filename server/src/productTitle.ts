@@ -43,12 +43,38 @@ export function stripBrandFromName(name: string, brand?: string | null): string 
   return cleanName;
 }
 
+const BARE_VARIANT_WORD =
+  /^(?:light|zero|original|origineel|naturel|natural|classic|klassiek|regular|diet|max|free|pure|puur|suikervrij|sugar|suiker)$/i;
+
+/** True when the title is only a variant word such as "Light" or "Zero Sugar". */
+export function isBareVariantName(name: string): boolean {
+  const words = foldTitle(name).split(" ").filter(Boolean);
+  if (!words.length || words.length > 3) return false;
+  return words.every((word) => BARE_VARIANT_WORD.test(word));
+}
+
+function nameContainsBrand(name: string, brand: string): boolean {
+  const nameFold = ` ${foldTitle(name)} `;
+  const brandFold = foldTitle(brand);
+  return Boolean(brandFold) && nameFold.includes(` ${brandFold} `);
+}
+
+/** Keep a branded title when the remaining name would otherwise be only "Light", "Zero", etc. */
+export function withBrandIfBareVariant(name: string, brand?: string | null): string {
+  const cleanName = name.replace(/\s+/g, " ").trim();
+  const cleanBrand = (brand ?? "").replace(/\s+/g, " ").trim();
+  if (!cleanName || !cleanBrand || !isBareVariantName(cleanName)) return cleanName;
+  if (nameContainsBrand(cleanName, cleanBrand)) return cleanName;
+  return `${cleanBrand} ${cleanName}`.replace(/\s+/g, " ").trim();
+}
+
 /** Apply brand stripping to a barcode/catalog identity pair. */
 export function cleanProductIdentity(name?: string | null, brand?: string | null): { name?: string; brand?: string } {
   const cleanBrand = brand?.replace(/\s+/g, " ").trim() || undefined;
   const rawName = name?.replace(/\s+/g, " ").trim() || undefined;
   if (!rawName) return { ...(cleanBrand && { brand: cleanBrand }) };
-  const cleaned = stripBrandFromName(rawName, cleanBrand);
+  const stripped = stripBrandFromName(rawName, cleanBrand);
+  const cleaned = withBrandIfBareVariant(stripped, cleanBrand);
   return {
     name: cleaned.slice(0, 80),
     ...(cleanBrand && { brand: cleanBrand.slice(0, 40) }),
