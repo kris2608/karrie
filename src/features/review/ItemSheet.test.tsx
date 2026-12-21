@@ -106,7 +106,7 @@ describe("AlternativePreviewSheet", () => {
 });
 
 describe("ItemSheet EAN simplification", () => {
-  it("shows OFF and PrijsProfeet credits, only Aanpassen, then edit without Meer informatie / Minder opties", () => {
+  it("shows OFF and PrijsProfeet credits, a pencil edit control, then edit without Meer informatie / Minder opties", () => {
     render(
       <ItemSheet item={eanItem} onClose={() => undefined} onRestore={() => undefined} onPhoto={() => undefined} onRemove={() => undefined} />,
     );
@@ -115,8 +115,9 @@ describe("ItemSheet EAN simplification", () => {
     expect(screen.queryByText("Meer informatie")).toBeNull();
     expect(screen.queryByTestId("picture-block")).toBeNull();
     expect(screen.queryByTestId("photo-pack")).toBeNull();
-    expect(screen.getByTestId("item-edit-open").textContent).toBe("Aanpassen");
-    expect(screen.getByTestId("item-edit-open").className).toContain("pbtn-quiet");
+    expect(screen.queryByText("Aanpassen")).toBeNull();
+    expect(screen.getByTestId("item-edit-open").getAttribute("aria-label")).toBe("Aanpassen");
+    expect(screen.getByRole("button", { name: "Aanpassen" })).toBeTruthy();
     expect(screen.getByTestId("nutri-score")).toBeTruthy();
     expect(screen.getByTestId("item-detail").querySelector(".pp-nutri")).toBeTruthy();
     fireEvent.click(screen.getByTestId("item-edit-open"));
@@ -127,9 +128,22 @@ describe("ItemSheet EAN simplification", () => {
     expect(screen.getByTestId("item-detail").className).toContain("is-editing");
     expect(screen.getByTestId("item-name")).toBeTruthy();
     expect(screen.getByText("Afdeling")).toBeTruthy();
+    expect(screen.getByTestId("item-category")).toBeTruthy();
+    expect((screen.getByTestId("item-category") as HTMLSelectElement).value).toBe("pantry");
+    expect(screen.getByRole("option", { name: "Vlees, vis en vega" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Vlees" })).toBeNull();
     expect(screen.queryByText("Kies een tekening")).toBeNull();
     expect(screen.getByTestId("remove-item")).toBeTruthy();
     expect(screen.getByTestId("remove-item").className).toContain("pbtn-quiet");
+  });
+
+  it("updates the department immediately from the Afdeling select", () => {
+    render(
+      <ItemSheet item={eanItem} onClose={() => undefined} onRestore={() => undefined} onPhoto={() => undefined} onRemove={() => undefined} />,
+    );
+    fireEvent.click(screen.getByTestId("item-edit-open"));
+    fireEvent.change(screen.getByTestId("item-category"), { target: { value: "meat" } });
+    expect(dispatch).toHaveBeenCalledWith({ type: "edit-item", itemId: "ean-1", category: "meat" });
   });
 
   it("keeps picture block and drawing edit under Aanpassen for non-EAN items", () => {
@@ -137,13 +151,15 @@ describe("ItemSheet EAN simplification", () => {
       <ItemSheet item={sampleItem} onClose={() => undefined} onRestore={() => undefined} onPhoto={() => undefined} onRemove={() => undefined} />,
     );
     expect(screen.queryByTestId("picture-block")).toBeNull();
-    expect(screen.getByTestId("item-edit-open").textContent).toBe("Aanpassen");
+    expect(screen.getByTestId("item-edit-open").getAttribute("aria-label")).toBe("Aanpassen");
     fireEvent.click(screen.getByTestId("item-edit-open"));
     expect(screen.queryByText("Minder opties")).toBeNull();
     expect(screen.getByTestId("picture-block")).toBeTruthy();
     expect(screen.getByTestId("photo-pack")).toBeTruthy();
     expect(screen.getByText("Kies een tekening")).toBeTruthy();
     expect(screen.getByTestId("photo-pack").className).toContain("pbtn-quiet");
+    expect((screen.getByTestId("item-category") as HTMLSelectElement).value).toBe("breakfast");
+    expect(screen.getByRole("option", { name: "Ontbijt en broodbeleg" })).toBeTruthy();
   });
 
   it("keeps the store-mismatch notice on the calm detail card", () => {
