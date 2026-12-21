@@ -62,6 +62,23 @@ describe("ListsSheet", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
+  it("offers undo by accessible name after a list is wiped", () => {
+    renderSheet();
+    fireEvent.click(screen.getByTestId("lists-forget"));
+    fireEvent.click(screen.getByTestId("forget-list-confirm"));
+    expect(dispatch).toHaveBeenCalledWith({ type: "forget-saved", id: "b" });
+    expect(screen.getByTestId("toast").textContent).toContain("Lijstje gewist");
+    const undo = screen.getByRole("button", { name: "Ongedaan maken" });
+    expect(undo.getAttribute("title")).toBe("Ongedaan maken");
+    expect(undo.textContent).toBe("");
+    fireEvent.click(undo);
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "restore-saved",
+      list: state.saved[1],
+      index: 1,
+    });
+  });
+
   it("has one Open button and no Start or share on the selected list", () => {
     renderSheet();
     expect(screen.queryByTestId("lists-start")).toBeNull();
