@@ -1,19 +1,36 @@
 import type { DecodeHintType as Hint } from "@zxing/library";
 import { canonicalEan, type EanFormat } from "../../domain/ean";
-import { bandGeometry, pointsFromBox, pointsFromSegment, type BandGeometry, type BarcodePoint } from "./barcodeGeometry";
+import {
+  bandGeometry,
+  mapPointsFromRotatedClockwise,
+  NATIVE_CROP,
+  pointsFromBox,
+  pointsFromSegment,
+  SCAN_CROP,
+  type BandGeometry,
+  type BarcodePoint,
+  type CropFraction,
+} from "./barcodeGeometry";
 
 export type { BandGeometry, BarcodePoint };
 export type Decoded = { code: string; format: EanFormat; points?: BarcodePoint[] };
 type Decode = (canvas: HTMLCanvasElement) => Promise<Decoded | null>;
-export type BarcodeReader = { live: Decode; still: Decode };
+export type BarcodeReader = { kind: "native" | "zxing"; live: Decode; still: Decode };
 
 export const READER_RULES = {
-  intervalMs: 300,
-  /** Barcodes are wide: a wide centre band, scaled down, is enough and keeps each decode cheap. */
-  cropWidth: 0.85,
-  cropHeight: 0.5,
+  intervalMs: 150,
+  /** Wide, tall centre crop so vertical bottle barcodes stay in view without decoding the whole frame. */
+  cropWidth: SCAN_CROP.width,
+  cropHeight: SCAN_CROP.height,
   liveWidth: 960,
   stillSide: 1600,
+};
+
+export const CONFIRM_RULES = {
+  needed: 2,
+  /** Two matching reads inside this window still confirm, even if a blurry frame sits in between. */
+  windowMs: 700,
+  windowTicks: 4,
 };
 
 const NATIVE: Record<string, EanFormat> = { ean_13: "ean-13", ean_8: "ean-8", upc_a: "upc-a", upc_e: "upc-e" };
@@ -51,7 +68,7 @@ async function nativeReader(): Promise<BarcodeReader | null> {
       const points = nativePoints(hit);
       return { code: hit.rawValue, format: NATIVE[hit.format], ...(points && { points }) };
     };
-    return { live: decode, still: decode };
+    return { kind: "native", live: decode, still: decode };
   } catch {
     return null;
   }
@@ -96,7 +113,7 @@ async function zxingReader(): Promise<BarcodeReader> {
       }
     };
   };
-  return { live: reader(false), still: reader(true) };
+  return { kind: "zxing", live: reader(false), still: reader(true) };
 }
 
 let shared: Promise<BarcodeReader | null> | null = null;
@@ -113,28 +130,40 @@ export function barcodeReader(): Promise<BarcodeReader | null> {
 }
 
 /**
- * Accepts a code once it was read twice without another code in between, and reports each code
- * only once per camera session. A misread digit rarely repeats, so this keeps false codes out.
+ * Accepts a code once it was read twice inside a short window of ticks, and reports each code
+ * only once per camera session. A blank or blurry frame does not wipe the first match.
  */
-export function createConfirmation() {
-  let last: string | null = null;
+export function createConfirmation(now: () => number = Date.now) {
+  const hits: { ean: string; at: number; tick: number }[] = [];
   const reported = new Set<string>();
+  let tick = 0;
   return (hit: Decoded | null): string | null => {
+    tick += 1;
+    const at = now();
+    while (hits.length && (at - hits[0].at > CONFIRM_RULES.windowMs || tick - hits[0].tick > CONFIRM_RULES.windowTicks)) {
+      hits.shift();
+    }
     if (!hit) return null;
     const ean = canonicalEan(hit.code, hit.format);
-    if (!ean || ean !== last) {
-      last = ean;
-      return null;
-    }
+    if (!ean) return null;
+    hits.push({ ean, at, tick });
+    if (hits.filter((entry) => entry.ean === ean).length < CONFIRM_RULES.needed) return null;
     if (reported.has(ean)) return null;
     reported.add(ean);
     return ean;
   };
 }
 
-/** Draws the wide centre band of the source, scaled down, into the canvas. */
-export function drawBand(source: CanvasImageSource, width: number, height: number, canvas: HTMLCanvasElement, maxWidth: number): BandGeometry | null {
-  const band = bandGeometry(width, height, maxWidth);
+/** Draws a centre crop of the source, scaled down, into the canvas. */
+export function drawBand(
+  source: CanvasImageSource,
+  width: number,
+  height: number,
+  canvas: HTMLCanvasElement,
+  maxWidth: number,
+  crop: CropFraction = SCAN_CROP,
+): BandGeometry | null {
+  const band = bandGeometry(width, height, maxWidth, crop);
   if (!band) return null;
   canvas.width = band.canvasWidth;
   canvas.height = band.canvasHeight;
@@ -142,6 +171,28 @@ export function drawBand(source: CanvasImageSource, width: number, height: numbe
   if (!context) return null;
   context.drawImage(source, band.cropX, band.cropY, band.cropW, band.cropH, 0, 0, canvas.width, canvas.height);
   return band;
+}
+
+/** Rotate a decode canvas 90° clockwise so ZXing can read vertical barcodes. */
+export function rotateCanvasClockwise(source: HTMLCanvasElement): HTMLCanvasElement | null {
+  const canvas = document.createElement("canvas");
+  canvas.width = source.height;
+  canvas.height = source.width;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return null;
+  context.translate(canvas.width, 0);
+  context.rotate(Math.PI / 2);
+  context.drawImage(source, 0, 0);
+  return canvas;
+}
+
+export function decodePointsFromRotation(hit: Decoded, sourceHeight: number): Decoded {
+  if (!hit.points?.length) return hit;
+  return { ...hit, points: mapPointsFromRotatedClockwise(hit.points, sourceHeight) };
+}
+
+export function liveCropFor(kind: BarcodeReader["kind"]): CropFraction {
+  return kind === "native" ? NATIVE_CROP : SCAN_CROP;
 }
 
 /** A barcode in a gallery picture: the whole picture first, scaled down, then the centre band. */
@@ -162,6 +213,12 @@ export async function decodeStill(image: HTMLImageElement): Promise<string | nul
     const hit = await reader.still(canvas).catch(() => null);
     const ean = hit && canonicalEan(hit.code, hit.format);
     if (ean) return ean;
+    if (reader.kind === "zxing") {
+      const rotated = rotateCanvasClockwise(canvas);
+      const turned = rotated ? await reader.still(rotated).catch(() => null) : null;
+      const rotatedEan = turned && canonicalEan(turned.code, turned.format);
+      if (rotatedEan) return rotatedEan;
+    }
   }
   return null;
 }

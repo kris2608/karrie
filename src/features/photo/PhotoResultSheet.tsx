@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ItemArt, markBroken, useBroken } from "../../components/ItemArt";
 import { NutriScoreMark } from "../../components/NutriScoreLogo";
 import { ProductArt } from "../../components/ProductArt";
@@ -35,6 +35,26 @@ const MISSION_STATE = {
   off: "Staat uit. Aanzetten kan bij het product.",
   declined: "Staat uit, want vorige keer kozen jullie deze. Aanzetten kan bij het product.",
 };
+
+/** Keep the category drawing visible until the remote packshot actually loads. */
+function LoadedProductPhoto({ src, className, fallback }: { src: string; className?: string; fallback: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setReady(false);
+  }, [src]);
+  return (
+    <span className={["product-art item-photo", ready ? "is-loaded" : "is-waiting", className ?? ""].filter(Boolean).join(" ")}>
+      <span className="product-art-fallback">{fallback}</span>
+      <img
+        src={src}
+        alt=""
+        referrerPolicy="no-referrer"
+        onLoad={() => setReady(true)}
+        onError={() => markBroken(src)}
+      />
+    </span>
+  );
+}
 
 function MissionNote({ assessment, state }: { assessment?: AlternativeAssessment; state: keyof typeof MISSION_STATE }) {
   if (assessment?.status !== "possible") return null;
@@ -176,9 +196,11 @@ export function PhotoResultSheet({ draft: initialDraft, photoUrl, photo, items, 
       {drawing ? (
         <ProductArt id={drawing.id} className="scan-card-art" />
       ) : picture ? (
-        <span className="product-art item-photo scan-card-art">
-          <img src={picture} alt="" referrerPolicy="no-referrer" onError={() => markBroken(picture)} />
-        </span>
+        <LoadedProductPhoto
+          src={picture}
+          className="scan-card-art"
+          fallback={<ProductArt id={draft?.icon ?? categoryIcon(category)} />}
+        />
       ) : (
         <ProductArt id={draft?.icon ?? categoryIcon(category)} className="scan-card-art" />
       )}
@@ -233,9 +255,7 @@ export function PhotoResultSheet({ draft: initialDraft, photoUrl, photo, items, 
               <li key={choice.observedCandidateId}>
                 <button type="button" disabled={saving} onClick={() => chooseIdentity(choice.observedCandidateId)} aria-label={label}>
                   {thumb ? (
-                    <span className="product-art item-photo">
-                      <img src={thumb} alt="" referrerPolicy="no-referrer" onError={() => markBroken(thumb)} />
-                    </span>
+                    <LoadedProductPhoto src={thumb} fallback={<ProductArt id={draft?.icon ?? categoryIcon(category)} />} />
                   ) : (
                     <ProductArt id={draft?.icon ?? categoryIcon(category)} />
                   )}

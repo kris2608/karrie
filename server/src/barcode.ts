@@ -72,7 +72,8 @@ export const BARCODE_RULES = {
   retryDelaysMs: [1_000, 3_000],
   maxRetryAfterMs: 10_000,
   foundTtlMs: 30 * DAY,
-  missTtlMs: 7 * DAY,
+  /** A miss is kept only briefly so a transient Open Food Facts 404 cannot hide a real product for a week. */
+  missTtlMs: 8 * 60 * 1000,
   errorTtlMs: 5 * 60 * 1000,
   cacheEntries: 5_000,
   webPages: 3,
@@ -136,9 +137,19 @@ export function offImage(value: unknown): string | undefined {
   return url && url.hostname === "images.openfoodfacts.org" ? url.href : undefined;
 }
 
+/** Open Food Facts may print EAN-8 as 8 digits or zero-padded to 13. */
+function offCodeMatches(ean: string, rawCode: string): boolean {
+  const digits = rawCode.replace(/\D/g, "");
+  if (!digits) return true;
+  const forms = eanForms(ean);
+  if (forms.includes(digits) || forms.includes(digits.replace(/^0+(?=\d{13})/, ""))) return true;
+  const unpadded = digits.replace(/^0+/, "") || digits;
+  return forms.some((form) => (form.replace(/^0+/, "") || form) === unpadded);
+}
+
 /** What an Open Food Facts record can credibly tell, or null when it has nothing usable or is for another code. */
 export function fromOff(ean: string, raw: OffProduct): { status: "off-exact" | "off-partial"; product: BarcodeProduct } | null {
-  if (raw.code && !eanForms(ean).includes(raw.code.replace(/^0+(?=\d{13})/, ""))) return null;
+  if (raw.code && !offCodeMatches(ean, raw.code)) return null;
   const rawName = text(raw.product_name_nl, 80) ?? text(raw.product_name, 80) ?? text(raw.generic_name_nl, 80) ?? text(raw.generic_name, 80);
   const brand = text(raw.brands?.split(",")[0], 40);
   const identity = cleanProductIdentity(rawName, brand);

@@ -4,18 +4,21 @@ import {
   coverLayout,
   mapBandToVideo,
   mapDecodeToOverlay,
+  mapPointsFromRotatedClockwise,
   mapVideoToCover,
+  NATIVE_CROP,
   padPolygon,
   pointsFromSegment,
   polygonPath,
+  SCAN_CROP,
 } from "./barcodeGeometry";
 
 describe("barcode geometry mapping", () => {
   it("maps decode-canvas points back through the centre band into video space", () => {
     const band = bandGeometry(1000, 800, 500)!;
-    expect(band.cropW).toBe(850);
-    expect(band.cropH).toBe(400);
-    expect(band.scale).toBeCloseTo(500 / 850);
+    expect(band.cropW).toBe(960);
+    expect(band.cropH).toBe(624);
+    expect(band.scale).toBeCloseTo(500 / 960);
     const [video] = mapBandToVideo([{ x: 0, y: 0 }], band);
     expect(video.x).toBeCloseTo(band.cropX);
     expect(video.y).toBeCloseTo(band.cropY);
@@ -63,11 +66,26 @@ describe("barcode geometry mapping", () => {
       0,
     );
     expect(overlay).toHaveLength(4);
-    expect(overlay![0].x).toBeGreaterThan(0);
+    expect(overlay!.every((point) => Number.isFinite(point.x) && Number.isFinite(point.y))).toBe(true);
+    expect(overlay![1].x).toBeGreaterThan(overlay![0].x);
+    expect(overlay![2].y).toBeGreaterThan(overlay![0].y);
   });
 
   it("refuses highlights when geometry is insufficient", () => {
     const band = bandGeometry(1000, 1000, 1000)!;
     expect(mapDecodeToOverlay([{ x: 1, y: 1 }], band, 100, 100)).toBeNull();
+  });
+
+  it("uses a generous live crop and the full frame for the native detector", () => {
+    expect(SCAN_CROP).toEqual({ width: 0.96, height: 0.78 });
+    const full = bandGeometry(1000, 800, 960, NATIVE_CROP)!;
+    expect(full.cropW).toBe(1000);
+    expect(full.cropH).toBe(800);
+    expect(full.cropX).toBe(0);
+    expect(full.cropY).toBe(0);
+  });
+
+  it("maps 90° clockwise points back onto the source canvas", () => {
+    expect(mapPointsFromRotatedClockwise([{ x: 12, y: 5 }], 40)).toEqual([{ x: 5, y: 28 }]);
   });
 });

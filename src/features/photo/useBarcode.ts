@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { canonicalEan } from "../../domain/ean";
 import type { BandGeometry, BarcodePoint } from "./barcodeGeometry";
-import { barcodeReader, createConfirmation, drawBand, READER_RULES } from "./barcodeReader";
+import { barcodeReader, createConfirmation, decodePointsFromRotation, drawBand, liveCropFor, READER_RULES, rotateCanvasClockwise } from "./barcodeReader";
 
 /** A live decode with geometry, before the two-hit confirmation fires. */
 export type BarcodeSighting = {
@@ -56,9 +56,14 @@ export function useBarcode({ videoRef, active, session, onDetect, onSighting, on
       if (video && video.readyState >= 2 && document.visibilityState === "visible") {
         const reader = await barcodeReader();
         if (cancelled || !reader) return;
-        const band = drawBand(video, video.videoWidth, video.videoHeight, canvas, READER_RULES.liveWidth);
+        const band = drawBand(video, video.videoWidth, video.videoHeight, canvas, READER_RULES.liveWidth, liveCropFor(reader.kind));
         if (band) {
-          const hit = await reader.live(canvas).catch(() => null);
+          let hit = await reader.live(canvas).catch(() => null);
+          if (!hit && reader.kind === "zxing") {
+            const rotated = rotateCanvasClockwise(canvas);
+            const turned = rotated ? await reader.live(rotated).catch(() => null) : null;
+            if (turned) hit = decodePointsFromRotation(turned, canvas.height);
+          }
           if (cancelled) return;
           if (hit?.points && hit.points.length >= 2) sight.current?.({ points: hit.points, band });
           else sight.current?.(null);

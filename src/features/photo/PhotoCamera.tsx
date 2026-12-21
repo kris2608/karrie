@@ -134,11 +134,14 @@ export function PhotoCamera({ title, hint, localOnly, busy, slow, preview, scanB
           <>
             <video ref={videoRef} className="scanner-video" playsInline muted autoPlay aria-hidden="true" />
             {preview && busy && <img className="camera-still" src={preview} alt="" />}
-            <span className={sighting || barcodeStatus === "looking" ? "scanner-corners is-detecting" : "scanner-corners"} aria-hidden="true" />
+            <span className={sighting || barcodeStatus === "looking" ? "scanner-corners is-detecting" : "scanner-corners"} aria-hidden="true">
+              {scanning && !sighting && barcodeStatus !== "looking" && <i className="scanner-scanline" data-testid="camera-scanline" />}
+            </span>
             {scanning && !sighting && barcodeStatus !== "looking" && (
               <span className="scanner-live" aria-hidden="true" data-testid="camera-live">
                 <i className="scanner-live-dot" />
                 <svg viewBox="0 0 20 14"><path d="M2 1v12M5 1v12M7.5 1v12M11 1v12M13.5 1v12M16 1v12M18 1v12" stroke="currentColor" strokeWidth="1.6" /></svg>
+                <span className="scanner-live-label">Zoekt streepjescode…</span>
               </span>
             )}
             {scanning && <BarcodeHighlight frameRef={frameRef} sighting={sighting} confirmed={barcodeStatus === "looking"} />}
