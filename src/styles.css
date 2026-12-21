@@ -2513,6 +2513,34 @@ a.settings-link { text-decoration: none; color: inherit; }
     radial-gradient(circle at 50% 28%, #fff6c9 0, rgba(255, 246, 201, 0) 55%),
     linear-gradient(#d9f4f0, var(--paper) 60%);
 }
+.complete.is-celebrate { justify-content: center; }
+.complete-celebrate {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  flex: 1;
+  cursor: pointer;
+}
+.complete-celebrate-mascot { width: min(240px, 62vw); margin: 0; }
+.complete-continue {
+  margin-top: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-weight: 800;
+  cursor: pointer;
+}
+.complete-scratch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  flex: 1;
+}
 .complete-hero {
   display: grid;
   justify-items: center;
@@ -2552,6 +2580,8 @@ a.settings-link { text-decoration: none; color: inherit; }
   position: relative;
   width: min(248px, 70vw);
   height: min(248px, 70vw);
+  animation: none;
+  transform: none;
 }
 .scratch-sticker,
 .scratch-foil {
@@ -3367,6 +3397,8 @@ a.settings-link { text-decoration: none; color: inherit; }
   .home { gap: var(--space-3); padding-top: calc(var(--safe-top) + var(--space-4)); }
   .home-mascot { width: min(220px, 60vw); }
   .complete { gap: 6px; }
+  .complete-scratch { gap: 6px; }
+  .complete-celebrate-mascot { width: min(200px, 54vw); }
   .complete-mascot { width: min(68px, 18vw); }
   .sticker-scratch,
   .scratch-card {

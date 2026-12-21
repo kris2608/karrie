@@ -22,6 +22,7 @@ describe("finish screen scratch layout", () => {
     const scratch = bodiesFor(".scratch-card").join("\n");
     expect(scratch).toMatch(/min\(248px,\s*70vw\)/);
     expect(bodiesFor(".complete-mascot").join("\n")).toMatch(/min\(84px,\s*22vw\)/);
+    expect(bodiesFor(".complete-celebrate-mascot").join("\n")).toMatch(/min\(240px,\s*62vw\)/);
     expect(bodiesFor(".vriendje-spotlight-art").join("\n")).toMatch(/min\(240px,\s*68vw\)/);
   });
 });

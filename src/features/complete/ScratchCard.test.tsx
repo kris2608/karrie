@@ -25,7 +25,7 @@ describe("ScratchCard", () => {
   it("starts covered and reveals from the keyboard", () => {
     render(<ScratchCard stickerId="beer" />);
     expect(screen.getByTestId("scratch-card").getAttribute("data-revealed")).toBe("false");
-    expect(screen.getByTestId("scratch-foil").getAttribute("aria-label")).toBe("Kras je nieuwe vriendje vrij");
+    expect(screen.getByTestId("scratch-foil").getAttribute("aria-label")).toBe("Kras en kijk wie er is");
     expect(screen.queryByText(/%/)).toBeNull();
     fireEvent.keyDown(screen.getByTestId("scratch-foil"), { key: "Enter" });
     expect(screen.getByTestId("scratch-card").getAttribute("data-revealed")).toBe("true");
