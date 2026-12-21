@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ItemArt, markBroken, useBroken } from "../../components/ItemArt";
-import { NutriScoreMark } from "../../components/NutriScoreLogo";
+import { nutriScoreGrade } from "../../components/NutriScoreLogo";
 import { ProductArt } from "../../components/ProductArt";
 import { PressButton } from "../../components/ui/PressButton";
-import { CATEGORIES, categoryLabel } from "../../domain/categories";
+import { CATEGORIES, categoryLabel, isCategoryId } from "../../domain/categories";
 import { categoryIcon } from "../../domain/categoryIcon";
 import { declineKey, missionOn } from "../../domain/discovery";
 import { candidateHeading } from "../../domain/candidateLabel";
 import { newItemFor, selectIdentityCandidate, type ProductDraft } from "../../domain/productDraft";
+import { productHeading } from "../../domain/productHeading";
 import type { AdventureItem, AlternativeAssessment, CategoryId } from "../../domain/types";
 import { trackEvent } from "../../services/analytics";
 import { confirmPackSize } from "../../services/barcode/pack";
@@ -67,6 +68,44 @@ function MissionNote({ assessment, state }: { assessment?: AlternativeAssessment
   );
 }
 
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M4 20h4.2L19.4 8.8a1.8 1.8 0 0 0 0-2.5l-1.7-1.7a1.8 1.8 0 0 0-2.5 0L4 15.8V20z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M13.6 6.2l4.2 4.2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function SelectChevron() {
+  return (
+    <svg className="scan-select-chevron" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function NutriBadge({ grade, compact }: { grade?: string | null; compact?: boolean }) {
+  const letter = nutriScoreGrade(grade);
+  if (!letter) return null;
+  return (
+    <span
+      className={["nutri-score", "scan-nutri", compact ? "is-compact" : "", `nutri-${letter.toLowerCase()}`].filter(Boolean).join(" ")}
+      aria-label={`Nutri-Score ${letter}`}
+      data-testid="nutri-score"
+    >
+      {letter}
+    </span>
+  );
+}
+
 /** Each source says what it is and under which licence; Open Food Facts data and its photos are listed apart. */
 export function sourcesLine(draft: ProductDraft | null, hasPhoto: boolean): string {
   if (!draft) return "De foto blijft alleen op dit apparaat.";
@@ -89,6 +128,7 @@ export function PhotoResultSheet({ draft: initialDraft, photoUrl, photo, items, 
   const [draft, setDraft] = useState(initialDraft);
   const [name, setName] = useState(initialDraft?.name ?? "");
   const [category, setCategory] = useState<CategoryId>(initialDraft?.category ?? "pantry");
+  const [editing, setEditing] = useState(() => !(initialDraft?.name ?? "").trim());
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [packSize, setPackSize] = useState(initialDraft?.fields.packageSize?.value);
@@ -117,6 +157,14 @@ export function PhotoResultSheet({ draft: initialDraft, photoUrl, photo, items, 
     : photoUrl ?? earlier ?? usable(store?.imageUrl) ?? usable(hinted) ?? usable(draft?.imageUrl);
   const storeShown = Boolean((store && picture === store.imageUrl) || (hinted && picture === hinted));
   const nutriScore = draft?.from.barcode?.product.nutriScore ?? draft?.pack.nutrition?.nutriscore?.toUpperCase();
+  const heading = productHeading({
+    name: name.trim() || draft?.name || "",
+    brand: draft?.fields.brand?.value ?? draft?.pack.brand ?? draft?.from.barcode?.product.brand,
+    packageSize: packSize ?? draft?.fields.packageSize?.value ?? draft?.pack.packageSize ?? draft?.from.barcode?.product.quantity,
+    variant: draft?.fields.variant?.value ?? draft?.pack.recognition?.variant,
+  });
+  const displayTitle = heading.title || (draft ? "Onbekend product" : "Jouw foto");
+  const metaLine = heading.subtitle;
 
   function chooseIdentity(candidateId: string) {
     if (!draft) return;
@@ -126,6 +174,7 @@ export function PhotoResultSheet({ draft: initialDraft, photoUrl, photo, items, 
     setCategory(next.category);
     setPackSize(next.fields.packageSize?.value);
     setChoseIdentity(true);
+    setEditing(!next.name.trim());
     trackEvent({
       name: "recognition_chooser",
       data: { action: "selected", candidate_count: Math.min(draft.identityCandidates?.length ?? 0, 5) },
@@ -190,25 +239,25 @@ export function PhotoResultSheet({ draft: initialDraft, photoUrl, photo, items, 
     );
   }
 
-  const brandLine = draft && [draft.fields.brand?.value, draft.fields.variant?.value].filter(Boolean).join(" · ");
+  const art = drawing ? (
+    <ProductArt id={drawing.id} className="scan-card-art" />
+  ) : picture ? (
+    <LoadedProductPhoto
+      src={picture}
+      className="scan-card-art"
+      fallback={<ProductArt id={draft?.icon ?? categoryIcon(category)} />}
+    />
+  ) : (
+    <ProductArt id={draft?.icon ?? categoryIcon(category)} className="scan-card-art" />
+  );
+
   const card = (
     <div className="scan-card photo-card" data-testid="photo-card">
-      {drawing ? (
-        <ProductArt id={drawing.id} className="scan-card-art" />
-      ) : picture ? (
-        <LoadedProductPhoto
-          src={picture}
-          className="scan-card-art"
-          fallback={<ProductArt id={draft?.icon ?? categoryIcon(category)} />}
-        />
-      ) : (
-        <ProductArt id={draft?.icon ?? categoryIcon(category)} className="scan-card-art" />
-      )}
+      {art}
       <div className="scan-card-text">
         <strong>{draft ? draft.name || "Onbekend product" : "Jouw foto"}</strong>
-        {brandLine && <span>{brandLine}</span>}
-        {packSize && <span>{packSize}</span>}
-        <NutriScoreMark grade={nutriScore} />
+        {metaLine && <span>{metaLine}</span>}
+        {packSize && !metaLine?.includes(packSize) && <span>{packSize}</span>}
         {drawing ? (
           <small data-testid="photo-drawing">Karrie gebruikt de tekening van {drawing.name.toLowerCase()}</small>
         ) : (
@@ -230,7 +279,7 @@ export function PhotoResultSheet({ draft: initialDraft, photoUrl, photo, items, 
   );
 
   const footer = (
-    <p className="scan-attribution">
+    <p className="scan-attribution" data-testid="photo-attribution">
       {sourcesLine(draft, Boolean(photoUrl))}
       {storeShown && store && <> {storeCredit(store)}</>}
     </p>
@@ -242,14 +291,14 @@ export function PhotoResultSheet({ draft: initialDraft, photoUrl, photo, items, 
         <p className="sheet-note">Tik op het product dat je wilt toevoegen.</p>
         <ul className="scan-pick" data-testid="identity-pick">
           {identityChoices.map((choice) => {
-            const heading = candidateHeading({
+            const choiceHeading = candidateHeading({
               productName: choice.productName,
               genericName: choice.genericName,
               brand: choice.brand,
               variant: choice.variant,
               packageSize: choice.packageSize,
             });
-            const label = [heading.title, heading.subtitle].filter(Boolean).join(" · ");
+            const label = [choiceHeading.title, choiceHeading.subtitle].filter(Boolean).join(" · ");
             const thumb = usable(choice.imageUrl);
             return (
               <li key={choice.observedCandidateId}>
@@ -260,8 +309,8 @@ export function PhotoResultSheet({ draft: initialDraft, photoUrl, photo, items, 
                     <ProductArt id={draft?.icon ?? categoryIcon(category)} />
                   )}
                   <span>
-                    <strong>{heading.title}</strong>
-                    {heading.subtitle && <small>{heading.subtitle}</small>}
+                    <strong>{choiceHeading.title}</strong>
+                    {choiceHeading.subtitle && <small>{choiceHeading.subtitle}</small>}
                   </span>
                 </button>
               </li>
@@ -357,43 +406,115 @@ export function PhotoResultSheet({ draft: initialDraft, photoUrl, photo, items, 
     );
   }
 
-  const heading = !draft || (!draft.recognized && !draft.from.photo) ? "Wat is het?" : !draft.recognized ? "Niet zeker" : draft.unsure ? "Klopt dit?" : "Herkend!";
-  return (
-    <>
-      <h2>{heading}</h2>
-      {card}
-      {notes}
-      <label className="scan-field">
-        <span>Hoe heet het?</span>
-        <input data-testid="photo-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Bijvoorbeeld: pindakaas" autoComplete="off" maxLength={40} />
-      </label>
-      <fieldset className="scan-field">
-        <legend>Waar ligt het in de winkel?</legend>
-        <div className="chips">
-          {CATEGORIES.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              className={entry.id === category ? "chip is-active" : "chip"}
-              aria-pressed={entry.id === category}
-              aria-label={categoryLabel(entry.id)}
-              onClick={() => setCategory(entry.id)}
-            >
-              {entry.short}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+  const actions = (
+    <div className="scan-confirm-actions">
       <PressButton variant="primary" wide data-testid="photo-add" disabled={saving || !name.trim()} onClick={() => addNew("scan")}>
         Toevoegen en verder scannen
       </PressButton>
       <PressButton variant="quiet" wide data-testid="photo-add-done" disabled={saving || !name.trim()} onClick={() => addNew("done")}>
         Toevoegen en klaar
       </PressButton>
-      <PressButton variant="quiet" wide data-testid="photo-back" onClick={onCancel}>
-        Terug
-      </PressButton>
+    </div>
+  );
+
+  if (editing) {
+    return (
+      <div className="scan-confirm is-editing" data-testid="photo-card">
+        <header className="scan-confirm-edit-head">
+          <div className="scan-confirm-art-wrap is-compact">
+            {art}
+            <NutriBadge grade={nutriScore} compact />
+          </div>
+          <div className="scan-confirm-edit-copy">
+            <h2 className="scan-confirm-title">{displayTitle}</h2>
+            {metaLine && <p className="scan-confirm-meta">{metaLine}</p>}
+          </div>
+          {name.trim() ? (
+            <button
+              type="button"
+              className="scan-confirm-gereed"
+              data-testid="photo-edit-done"
+              onClick={() => setEditing(false)}
+            >
+              Gereed
+            </button>
+          ) : (
+            <span />
+          )}
+        </header>
+        {notes}
+        <div className="scan-confirm-fields">
+          <label className="scan-field">
+            <span>Naam</span>
+            <input
+              data-testid="photo-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Bijvoorbeeld: pindakaas"
+              autoComplete="off"
+              maxLength={40}
+              autoFocus={!name.trim()}
+            />
+          </label>
+          <label className="scan-field">
+            <span>Afdeling</span>
+            <span className="scan-select">
+              <select
+                data-testid="photo-category"
+                value={category}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (isCategoryId(next)) setCategory(next);
+                }}
+              >
+                {CATEGORIES.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.label}
+                  </option>
+                ))}
+              </select>
+              <SelectChevron />
+            </span>
+          </label>
+        </div>
+        {actions}
+        {footer}
+      </div>
+    );
+  }
+
+  return (
+    <div className="scan-confirm" data-testid="photo-card">
+      <header className="scan-confirm-hero">
+        <div className="scan-confirm-art-wrap">
+          {art}
+          <NutriBadge grade={nutriScore} />
+          <button
+            type="button"
+            className="scan-confirm-edit"
+            data-testid="photo-edit-open"
+            aria-label="Aanpassen"
+            onClick={() => setEditing(true)}
+          >
+            <PencilIcon />
+          </button>
+        </div>
+        <h2 className="scan-confirm-title">{displayTitle}</h2>
+        {metaLine && <p className="scan-confirm-meta">{metaLine}</p>}
+        <span className="pp-pill pp-pill-category" data-testid="photo-category-pill">
+          {categoryLabel(category)}
+        </span>
+        {drawing ? (
+          <small className="scan-confirm-note" data-testid="photo-drawing">
+            Karrie gebruikt de tekening van {drawing.name.toLowerCase()}
+          </small>
+        ) : (
+          draft?.from.photo?.genericName && <small className="scan-confirm-note">{draft.from.photo.genericName}</small>
+        )}
+      </header>
+      {notes}
+      {actions}
       {footer}
-    </>
+    </div>
   );
 }
