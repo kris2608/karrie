@@ -1,6 +1,6 @@
-import { mechanismText, validUntilText, type Offer, type Shown } from "../../domain/offers";
+import { offerView, type OfferView } from "../../domain/offerView";
+import type { Offer, Shown } from "../../domain/offers";
 import { retailerName } from "../../domain/retailers";
-import { PressButton } from "../../components/ui/PressButton";
 import { Sheet } from "../../components/ui/Sheet";
 import { Attribution, TagIcon } from "./OfferTag";
 
@@ -10,53 +10,75 @@ export function OfferSheet({ open, onClose }: { open: OpenOffer | null; onClose:
   return (
     <Sheet open={Boolean(open)} onClose={onClose} label="Aanbieding">
       {open && <OfferDetails {...open} />}
-      <PressButton variant="quiet" wide onClick={onClose}>
-        Sluiten
-      </PressButton>
     </Sheet>
+  );
+}
+
+function ExternalIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="offer-go-icon">
+      <path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Hero({ view }: { view: OfferView }) {
+  if (view.price) {
+    return (
+      <div className="offer-hero">
+        {view.promo && <p className="offer-promo">{view.promo}</p>}
+        <p className="offer-price-line" data-testid="offer-price">
+          <strong className="offer-now">{view.price.now}</strong>
+          {view.price.was && (
+            <del className="offer-was">
+              <span className="sr-only">was </span>
+              {view.price.was}
+            </del>
+          )}
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="offer-hero">
+      <h2 className="offer-deal">{view.promo}</h2>
+      {view.normal && <p className="offer-normal">{view.normal}</p>}
+    </div>
   );
 }
 
 function OfferDetails({ itemName, offer, shown }: OpenOffer) {
   const store = retailerName(offer.retailer);
-  const { headline, price, conditions } = mechanismText(offer);
-  const until = validUntilText(offer);
+  const view = offerView(offer);
   return (
     <div className="offer-details" data-testid="offer-sheet">
       <p className={shown === "maybe" ? "offer-kicker is-maybe" : "offer-kicker"}>
         <TagIcon />
         {shown === "deal" ? `Aanbieding bij ${store}` : `Mogelijke aanbieding bij ${store}`}
       </p>
-      <h2>{headline}</h2>
-      {price && <p className="offer-price">{price}</p>}
-      <dl className="offer-facts">
-        <div>
-          <dt>Product</dt>
-          <dd>
-            {offer.productName}
-            {offer.quantity && <span className="offer-quantity"> · {offer.quantity}</span>}
-          </dd>
-        </div>
-        {until && (
-          <div>
-            <dt>Geldig</dt>
-            <dd>{until}</dd>
-          </div>
+      <Hero view={view} />
+      <div className="offer-card" data-testid="offer-card">
+        <p className="offer-product">
+          {view.productName}
+          {view.quantity && <span className="offer-quantity"> · {view.quantity}</span>}
+        </p>
+        {view.until && <p className="offer-until">Geldig {view.until}</p>}
+        {view.conditions.length > 0 && (
+          <ul className="offer-conditions">
+            {view.conditions.map((condition) => (
+              <li key={condition}>{condition}</li>
+            ))}
+          </ul>
         )}
-        {conditions.length > 0 && (
-          <div>
-            <dt>Voorwaarden</dt>
-            <dd>{conditions.join(" · ")}</dd>
-          </div>
-        )}
-      </dl>
-      {shown === "maybe" && <p className="offer-note">Controleer in de winkel of dit jouw product is. Op je lijstje staat: {itemName}.</p>}
-      <div className="offer-links">
-        {offer.sourceUrl && (
-          <a href={offer.sourceUrl} target="_blank" rel="noopener noreferrer">
-            Bekijk bij {store}
-          </a>
-        )}
+      </div>
+      {offer.sourceUrl && (
+        <a className="pbtn pbtn-secondary pbtn-wide offer-go" data-testid="offer-link" href={offer.sourceUrl} target="_blank" rel="noopener noreferrer">
+          Bekijk bij {store}
+          <ExternalIcon />
+        </a>
+      )}
+      <div className="offer-foot">
+        {shown === "maybe" && <p className="offer-note">Controleer in de winkel of dit jouw product is. Op je lijstje staat: {itemName}.</p>}
         <Attribution />
       </div>
     </div>
