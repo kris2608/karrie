@@ -1,4 +1,5 @@
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { catalogIconSrc, productById } from "../data/catalog";
 import { ART, type ArtKind, type ArtSpec } from "./art";
 import { outline, shade, tint } from "./color";
 
@@ -1447,7 +1448,8 @@ export const BESPOKE_IDS = Object.keys(BESPOKE);
 
 const FALLBACK: ArtSpec = { kind: "box", color: "#ffd23f", accent: "#ff8a1f" };
 
-export function ProductArt({ id, className }: { id: string; className?: string }) {
+/** Inline SVG fallback used when a catalog WebP is missing or fails to load. */
+export function StockProductArt({ id, className }: { id: string; className?: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const spec = ART[id] ?? FALLBACK;
   const art = (BESPOKE[id] ?? KIND[spec.kind] ?? box)(spec);
@@ -1498,4 +1500,29 @@ export function ProductArt({ id, className }: { id: string; className?: string }
       {art.marks}
     </svg>
   );
+}
+
+function svgFallbackId(id: string): string {
+  return productById(id)?.illustration ?? id;
+}
+
+/**
+ * Built-in catalog products render their static Row A WebP.
+ * Custom drawings stay on ItemArt; unknown ids and load failures keep the inline SVG.
+ */
+export function ProductArt({ id, className }: { id: string; className?: string }) {
+  const src = catalogIconSrc(id);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [id, src]);
+
+  if (src && !failed) {
+    return (
+      <span className={className ? `product-art item-drawing catalog-art ${className}` : "product-art item-drawing catalog-art"}>
+        <img src={src} alt="" decoding="async" draggable={false} onError={() => setFailed(true)} />
+      </span>
+    );
+  }
+  return <StockProductArt id={svgFallbackId(id)} className={className} />;
 }

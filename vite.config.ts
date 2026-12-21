@@ -117,6 +117,7 @@ export default defineConfig({
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [...MARKETING_NAV_FALLBACK_DENYLIST],
         // Precache the tiny manifest only when a library was generated. WAV clips stay runtime-cached.
+        // Catalog WebPs under /icons/catalog/ (~2 MB total) match **/*.webp and ship in the precache.
         globPatterns: [
           "**/*.{js,css,html,svg,png,ico,webmanifest,woff,woff2,webp,mp3,opus}",
           ...(existsSync(path.join(rootDir, "server/voice-library/manifest.json")) ? ["voice-library/manifest.json"] : []),
