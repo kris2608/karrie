@@ -252,7 +252,7 @@ export function ReviewScreen() {
           Lijstje leegmaken
         </button>
       )}
-      <div className="dock dock-fixed dock-review">
+      <div className={canManage ? "dock dock-fixed dock-review dock-review-pair" : "dock dock-fixed dock-review"}>
         {canManage && (
           <PressButton variant="quiet" className="review-dock-save" data-testid="save-later" onClick={() => setSaving(true)}>
             Bewaar

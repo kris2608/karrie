@@ -156,6 +156,8 @@ describe("ReviewScreen list overview", () => {
     expect(screen.getByTestId("save-later").textContent).toBe("Bewaar");
     expect(screen.getByTestId("save-later").className).toContain("pbtn-quiet");
     expect(screen.getByTestId("save-later").closest(".dock-review")).toBeTruthy();
+    expect(screen.getByTestId("save-later").closest(".dock-review-pair")).toBeTruthy();
+    expect(screen.getByTestId("start").closest(".dock-review-pair")).toBeTruthy();
     expect(screen.getByTestId("save-later").compareDocumentPosition(screen.getByTestId("start")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("Lijstje leegmaken")).toBeTruthy();
     expect(screen.queryByText("samen naar de winkel")).toBeNull();

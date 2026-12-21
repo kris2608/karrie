@@ -1895,7 +1895,7 @@ a.settings-link { text-decoration: none; color: inherit; }
 @media (max-width: 380px) {
   .dock-review.dock-fixed > .pbtn {
     min-height: 52px;
-    padding: 0 12px;
+    padding: 0 10px;
     font-size: 0.95rem;
   }
   .screen-add .dock-fixed > .pbtn { padding: 0 16px; }
@@ -4068,10 +4068,24 @@ a.settings-link { text-decoration: none; color: inherit; }
   background: color-mix(in srgb, var(--paper) 82%, transparent);
   backdrop-filter: blur(12px);
 }
-.dock-review.dock-fixed .review-dock-save {
-  flex: none;
+.dock-review.dock-fixed.dock-review-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.dock-review.dock-fixed > .pbtn,
+.dock-review.dock-fixed .review-dock-save,
+.dock-review.dock-fixed .review-dock-start {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
   min-height: 52px;
-  padding: 0 var(--space-5);
+  height: 52px;
+  padding: 0 12px;
+  font-size: 1.02rem;
+  white-space: nowrap;
+  border-radius: var(--radius-pill);
+}
+.dock-review.dock-fixed .review-dock-save {
   color: var(--ink-soft);
   background: #fff;
   box-shadow:
@@ -4093,11 +4107,21 @@ a.settings-link { text-decoration: none; color: inherit; }
     0 0 0 1.5px rgba(93, 106, 116, 0.2);
 }
 .dock-review.dock-fixed .review-dock-start {
-  flex: 1;
-  min-width: 0;
-  min-height: 52px;
-  padding: 0 var(--space-4);
-  font-size: 1.05rem;
+  font-size: 1.02rem;
+}
+@media (max-width: 380px) {
+  .dock-review.dock-fixed.dock-review-pair {
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    gap: 10px;
+    padding-left: calc(var(--safe-left) + 12px);
+    padding-right: calc(var(--safe-right) + 12px);
+  }
+  .dock-review.dock-fixed > .pbtn,
+  .dock-review.dock-fixed .review-dock-save,
+  .dock-review.dock-fixed .review-dock-start {
+    padding: 0 8px;
+    font-size: 0.94rem;
+  }
 }
 .screen-review { padding-bottom: calc(var(--safe-bottom) + 96px); }
 .home-resume {
@@ -4132,7 +4156,10 @@ a.settings-link { text-decoration: none; color: inherit; }
   font-weight: 700;
   line-height: 1;
 }
-.home-actions .home-resume .pbtn { margin-bottom: 0; }
+.home-actions .home-resume .pbtn {
+  margin-bottom: 0;
+  white-space: nowrap;
+}
 .home-resume-add {
   gap: var(--space-2);
   color: var(--ink-soft);
