@@ -46,4 +46,21 @@ describe("barcode identity cleanup", () => {
   it("cleanProductIdentity keeps brand and shortens name", () => {
     expect(cleanProductIdentity("Spa Touch lemon", "Spa")).toEqual({ name: "Touch lemon", brand: "Spa" });
   });
+
+  it("prepends the brand when the OFF name is only a bare variant", () => {
+    expect(cleanProductIdentity("Light", "Coca-Cola")).toEqual({ name: "Coca-Cola Light", brand: "Coca-Cola" });
+    expect(cleanProductIdentity("Zero", "Coca-Cola")).toEqual({ name: "Coca-Cola Zero", brand: "Coca-Cola" });
+    expect(cleanProductIdentity("Original", "Coca-Cola")).toEqual({ name: "Coca-Cola Original", brand: "Coca-Cola" });
+    expect(cleanProductIdentity("Naturel", "Spa")).toEqual({ name: "Spa Naturel", brand: "Spa" });
+    expect(cleanProductIdentity("Classic", "Lay's")).toEqual({ name: "Lay's Classic", brand: "Lay's" });
+  });
+
+  it("does not duplicate the brand when it is already in the name", () => {
+    expect(cleanProductIdentity("Coca-Cola Light", "Coca-Cola")).toEqual({ name: "Coca-Cola Light", brand: "Coca-Cola" });
+    expect(cleanProductIdentity("Coca-cola Light", "Coca-Cola")).toEqual({ name: "Coca-Cola Light", brand: "Coca-Cola" });
+    expect(cleanProductIdentity("Coca-Cola Coca-Cola Light", "Coca-Cola")).toEqual({
+      name: "Coca-Cola Light",
+      brand: "Coca-Cola",
+    });
+  });
 });
