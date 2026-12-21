@@ -48,37 +48,74 @@ export function createLongPress(onLongPress: () => void, onPressing: (pressing: 
 /** Elements inside a long-press area that keep their own tap meaning (steppers, arrows). */
 const OPT_OUT = "[data-no-long-press]";
 
+/** Drop a native selection so Android Chrome cannot open Touch to Search over the confirm sheet. */
+export function clearNativeSelection() {
+  window.getSelection()?.removeAllRanges();
+}
+
 export function useLongPress(onLongPress: () => void, disabled = false) {
   const latest = useRef(onLongPress);
   latest.current = onLongPress;
   const [pressing, setPressing] = useState(false);
   const press = useRef<ReturnType<typeof createLongPress> | null>(null);
+  const blockSelect = useRef<((event: Event) => void) | null>(null);
   press.current ??= createLongPress(
     () => {
       buzz(30);
-      // Drop any native selection so Android Translate / search does not steal the confirm sheet.
-      window.getSelection()?.removeAllRanges();
+      clearNativeSelection();
       latest.current();
     },
     setPressing,
   );
 
-  useEffect(() => () => press.current?.cancel(), []);
+  function stopBlockingSelect() {
+    if (!blockSelect.current) return;
+    document.removeEventListener("selectstart", blockSelect.current);
+    blockSelect.current = null;
+  }
+
+  function startBlockingSelect() {
+    stopBlockingSelect();
+    const block = (event: Event) => {
+      if ((event.target as Element | null)?.closest?.(OPT_OUT)) return;
+      event.preventDefault();
+      clearNativeSelection();
+    };
+    blockSelect.current = block;
+    document.addEventListener("selectstart", block);
+  }
+
+  function endPress() {
+    press.current?.cancel();
+    stopBlockingSelect();
+    clearNativeSelection();
+  }
+
+  useEffect(
+    () => () => {
+      press.current?.cancel();
+      stopBlockingSelect();
+    },
+    [],
+  );
 
   const handlers = {
     onPointerDown(event: PointerEvent) {
       if (disabled || event.button !== 0 || (event.target as Element).closest(OPT_OUT)) return;
+      clearNativeSelection();
+      startBlockingSelect();
       press.current?.down({ x: event.clientX, y: event.clientY });
     },
     onPointerMove(event: PointerEvent) {
       press.current?.move({ x: event.clientX, y: event.clientY });
     },
-    onPointerUp: () => press.current?.cancel(),
-    onPointerLeave: () => press.current?.cancel(),
-    onPointerCancel: () => press.current?.cancel(),
+    onPointerUp: endPress,
+    onPointerLeave: endPress,
+    onPointerCancel: endPress,
     onContextMenu(event: MouseEvent) {
       if ((event.target as Element).closest(OPT_OUT)) return;
       event.preventDefault();
+      clearNativeSelection();
     },
     onClickCapture(event: MouseEvent) {
       if (press.current?.consumeClick()) {
