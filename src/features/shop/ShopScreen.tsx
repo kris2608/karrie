@@ -682,7 +682,7 @@ export function ShopScreen() {
             })}
           </ul>
           <div className="bekijk-lijstje-foot">
-            <PressButton variant="secondary" wide data-testid="bekijk-continue" onClick={() => setListOpen(false)}>
+            <PressButton variant="primary" size="l" wide data-testid="bekijk-continue" onClick={() => setListOpen(false)}>
               Verder speuren
             </PressButton>
             <button
@@ -701,7 +701,7 @@ export function ShopScreen() {
         <div className="leave-shop" data-testid="leave-shop">
           <h2>Stoppen met speuren?</h2>
           <p className="sheet-note">Het lijstje blijft bewaard. Je kunt later verder.</p>
-          <PressButton variant="secondary" wide data-testid="leave-stay" onClick={() => setLeaveOpen(false)}>
+          <PressButton variant="primary" size="l" wide data-testid="leave-stay" onClick={() => setLeaveOpen(false)}>
             Verder speuren
           </PressButton>
           <PressButton variant="quiet" wide data-testid="leave-home" onClick={() => navigate("/")}>
