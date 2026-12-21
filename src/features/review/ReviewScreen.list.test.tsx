@@ -140,7 +140,8 @@ describe("ReviewScreen list overview", () => {
     expect(screen.queryByText("Klopt het lijstje?")).toBeNull();
     expect(screen.getByLabelText("Terug")).toBeTruthy();
     expect(screen.getByTestId("share-list-review").getAttribute("aria-label")).toBe("Delen");
-    expect(screen.getByTestId("list-overflow")).toBeTruthy();
+    expect(screen.queryByTestId("list-overflow")).toBeNull();
+    expect(screen.queryByLabelText("Meer opties")).toBeNull();
     expect(screen.getByTestId("add-products").textContent).toContain("Product toevoegen");
     expect(screen.getByTestId("scan-products")).toBeTruthy();
     expect(screen.getByTestId("retailer-jumbo")).toBeTruthy();
@@ -149,9 +150,23 @@ describe("ReviewScreen list overview", () => {
     expect(screen.getByTestId("retailer-plus")).toBeTruthy();
     expect(screen.getByTestId("review-count").textContent).toBe("2 producten");
     expect(screen.getByTestId("start").textContent).toBe("Start speurtocht →");
-    expect(screen.queryByText("Bewaar lijstje")).toBeNull();
-    expect(screen.queryByText("Lijstje leegmaken")).toBeNull();
+    expect(screen.getByTestId("save-later").getAttribute("aria-label")).toBe("Bewaar lijstje");
+    expect(screen.getByTestId("save-later").getAttribute("title")).toBe("Bewaar lijstje");
+    expect(screen.getByTestId("save-later").closest(".dock-review")).toBeTruthy();
+    expect(screen.getByText("Lijstje leegmaken")).toBeTruthy();
     expect(screen.queryByText("samen naar de winkel")).toBeNull();
+  });
+
+  it("places supermarket pills above the quick-add row and department cards", () => {
+    renderReview();
+    const stores = screen.getByTestId("retailer-jumbo");
+    const add = screen.getByTestId("add-products");
+    const card = screen.getByRole("heading", { name: "Zuivel" });
+    const clear = screen.getByTestId("clear-list");
+
+    expect(stores.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(add.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.compareDocumentPosition(clear) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("uses a custom list name when the parent saved one", () => {
@@ -170,16 +185,13 @@ describe("ReviewScreen list overview", () => {
     expect(screen.getByText("Scanmodus")).toBeTruthy();
   });
 
-  it("opens save and clear from the overflow menu", () => {
+  it("opens save from the footer floppy button and clears from the bottom link", () => {
     renderReview();
-    fireEvent.click(screen.getByTestId("list-overflow"));
-    expect(screen.getByTestId("list-overflow-menu")).toBeTruthy();
     fireEvent.click(screen.getByTestId("save-later"));
     expect(screen.getByText("Lijstje bewaren")).toBeTruthy();
 
     cleanup();
     renderReview();
-    fireEvent.click(screen.getByTestId("list-overflow"));
     fireEvent.click(screen.getByTestId("clear-list"));
     expect(dispatch).toHaveBeenCalledWith({ type: "clear-open-items" });
   });

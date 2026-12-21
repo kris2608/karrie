@@ -27,6 +27,7 @@ import { unlockAudio } from "../../feedback/sound";
 import { voiceController } from "../../services/voice/controller";
 import { markAppUsed } from "../install/installPrompt";
 import { PhotoFlow, type PhotoFlowHandle } from "../photo/PhotoFlow";
+import { SaveIcon } from "../../components/ui/SaveIcon";
 import { ShareIcon } from "../../components/ui/ShareIcon";
 import { roundWarmupPhrases } from "../shop/useShopVoice";
 import { ShareListSheet } from "../share/ShareListSheet";
@@ -44,8 +45,6 @@ export function ReviewScreen() {
   const [editId, setEditId] = useState<string | null>(() => (location.state as { editItem?: string } | null)?.editItem ?? null);
   const [saving, setSaving] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
   const [voiceAsk, setVoiceAsk] = useState(false);
   const [offerOpen, setOfferOpen] = useState<OpenOffer | null>(null);
   const photo = useRef<PhotoFlowHandle>(null);
@@ -68,22 +67,6 @@ export function ReviewScreen() {
   useEffect(() => {
     if ((location.state as { editItem?: string } | null)?.editItem) navigate(".", { replace: true, state: null });
   }, [location.state, navigate]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    function onPointer(event: PointerEvent) {
-      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setMenuOpen(false);
-    }
-    window.addEventListener("pointerdown", onPointer);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("pointerdown", onPointer);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
 
   const openedWith = useRef(false);
   useEffect(() => {
@@ -191,56 +174,13 @@ export function ReviewScreen() {
         title={title}
         to="/"
         action={
-          <div className="review-header-actions">
-            {hasOpen && (
-              <button type="button" className="round-button review-header-icon" data-testid="share-list-review" aria-label="Delen" onClick={() => setSharing(true)}>
-                <ShareIcon />
-              </button>
-            )}
-            {canManage && (
-              <div className="review-overflow" ref={menuRef}>
-                <button
-                  type="button"
-                  className="round-button review-header-icon"
-                  data-testid="list-overflow"
-                  aria-label="Meer opties"
-                  aria-haspopup="menu"
-                  aria-expanded={menuOpen}
-                  onClick={() => setMenuOpen((open) => !open)}
-                >
-                  <span aria-hidden="true">···</span>
-                </button>
-                {menuOpen && (
-                  <div className="review-overflow-menu" role="menu" data-testid="list-overflow-menu">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="review-overflow-item"
-                      data-testid="save-later"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        setSaving(true);
-                      }}
-                    >
-                      Bewaar lijstje
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="review-overflow-item is-danger"
-                      data-testid="clear-list"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        clearList();
-                      }}
-                    >
-                      Lijstje leegmaken
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          hasOpen ? (
+            <button type="button" className="round-button review-header-icon" data-testid="share-list-review" aria-label="Delen" onClick={() => setSharing(true)}>
+              <ShareIcon />
+            </button>
+          ) : (
+            <span className="review-header-spacer" aria-hidden="true" />
+          )
         }
       />
       {adventure.phase === "draft" && saved.length === 0 && stickers.length === 0 && completedAdventures.length === 0 && hasOpen && (
@@ -252,6 +192,20 @@ export function ReviewScreen() {
         <p className="list-name" data-testid="list-store">
           {adventure.store}
         </p>
+      )}
+      {adventure.phase === "draft" && (
+        <section className="offer-bar" aria-label="Aanbiedingen">
+          <div className="offer-bar-row">
+            <RetailerPicker value={adventure.retailer} onChange={(retailer) => dispatch({ type: "set-retailer", retailer })} />
+          </div>
+          {adventure.retailer && deals > 0 && (
+            <p className="offer-summary" data-testid="offer-summary">
+              <TagIcon />
+              <span>{summaryText(deals, adventure.retailer)}</span>
+            </p>
+          )}
+          {adventure.retailer && views.size > 0 && <Attribution />}
+        </section>
       )}
       <div className="review-quick-add">
         <button type="button" className="review-quick-add-search" data-testid="add-products" onClick={() => navigate("/toevoegen")}>
@@ -274,20 +228,6 @@ export function ReviewScreen() {
           </svg>
         </button>
       </div>
-      {adventure.phase === "draft" && (
-        <section className="offer-bar" aria-label="Aanbiedingen">
-          <div className="offer-bar-row">
-            <RetailerPicker value={adventure.retailer} onChange={(retailer) => dispatch({ type: "set-retailer", retailer })} />
-          </div>
-          {adventure.retailer && deals > 0 && (
-            <p className="offer-summary" data-testid="offer-summary">
-              <TagIcon />
-              <span>{summaryText(deals, adventure.retailer)}</span>
-            </p>
-          )}
-          {adventure.retailer && views.size > 0 && <Attribution />}
-        </section>
-      )}
       {groups.length === 0 && (
         <p className="empty">
           Nog geen producten. <Link to="/toevoegen">Voeg er een paar toe.</Link>
@@ -314,13 +254,32 @@ export function ReviewScreen() {
           </ul>
         </motion.section>
       ))}
+      {canManage && (
+        <button type="button" className="text-button clear-list" data-testid="clear-list" onClick={clearList}>
+          Lijstje leegmaken
+        </button>
+      )}
       <div className="dock dock-fixed dock-review">
         <p className="review-dock-count" data-testid="review-count">
           {adventure.phase === "shopping" ? `${openCount} nog te zoeken` : countLabel}
         </p>
-        <PressButton variant="primary" className="review-dock-start" data-testid="start" disabled={!hasOpen} onClick={start}>
-          {adventure.phase === "shopping" ? "Verder speuren →" : "Start speurtocht →"}
-        </PressButton>
+        <div className="review-dock-actions">
+          {canManage && (
+            <button
+              type="button"
+              className="round-button review-dock-save"
+              data-testid="save-later"
+              aria-label="Bewaar lijstje"
+              title="Bewaar lijstje"
+              onClick={() => setSaving(true)}
+            >
+              <SaveIcon />
+            </button>
+          )}
+          <PressButton variant="primary" className="review-dock-start" data-testid="start" disabled={!hasOpen} onClick={start}>
+            {adventure.phase === "shopping" ? "Verder speuren →" : "Start speurtocht →"}
+          </PressButton>
+        </div>
       </div>
 
       <ItemSheet
