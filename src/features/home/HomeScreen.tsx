@@ -255,6 +255,12 @@ export function HomeScreen() {
                   </small>
                 </span>
               </div>
+              <PressButton variant="quiet" size="l" wide className="home-resume-add" data-testid="resume-adventure" onClick={resumeAdventure}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 6v12M6 12h12" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+                </svg>
+                Lijstje aanvullen
+              </PressButton>
               <PressButton variant="primary" size="l" wide data-testid="start-from-home" onClick={() => hunt.start()}>
                 Start speurtocht
               </PressButton>
@@ -262,11 +268,6 @@ export function HomeScreen() {
           )}
           {shopping || draft ? (
             <div className="home-links">
-              {draft && !shopping && (
-                <button type="button" className="text-button" data-testid="resume-adventure" onClick={resumeAdventure}>
-                  Verder met lijstje
-                </button>
-              )}
               <button type="button" className="text-button home-new" data-testid="new-adventure" ref={newRef} onClick={() => startAdventure("return")}>
                 <span aria-hidden="true">+</span> Nieuw lijstje
               </button>
