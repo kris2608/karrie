@@ -147,6 +147,8 @@ describe("ReviewScreen during a paused hunt", () => {
     expect(screen.queryByTestId("review-count")).toBeNull();
     expect(screen.queryByText("1 nog te zoeken")).toBeNull();
     expect(screen.getByTestId("start").textContent).toContain("Verder speuren");
+    expect(screen.getByTestId("start").closest(".dock-review")).toBeTruthy();
+    expect(screen.getByTestId("start").closest(".dock-review-pair")).toBeNull();
     expect(screen.queryByTestId("list-overflow")).toBeNull();
     expect(screen.queryByTestId("save-later")).toBeNull();
     expect(screen.queryByTestId("clear-list")).toBeNull();
