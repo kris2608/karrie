@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { hasPhoto, ItemArt, useArt } from "../../components/ItemArt";
 import { NutriScoreMark } from "../../components/NutriScoreLogo";
 import { CameraIcon } from "../../components/ui/PhotoButton";
@@ -6,6 +6,7 @@ import { PressButton } from "../../components/ui/PressButton";
 import { Sheet } from "../../components/ui/Sheet";
 import { StarIcon } from "../../components/ui/StarIcon";
 import { CATEGORIES, categoryLabel } from "../../domain/categories";
+import { CATEGORY_TINT } from "../../domain/categoryTint";
 import { hasSuggestion, missionOn } from "../../domain/discovery";
 import { privateLabelLookupKey, privateLabelQuery, wantsPrivateLabels } from "../../domain/imageIdentity";
 import { productHeading } from "../../domain/productHeading";
@@ -97,6 +98,7 @@ function ItemEditor({ item, onClose, onRestore, onPhoto, onRemove, offer, retail
   const [name, setName] = useState(item.name);
   const [editing, setEditing] = useState(false);
   const [preview, setPreview] = useState<NamePhoto | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const parentPhoto = item.imageSource === "parent" && Boolean(item.photoId);
   const art = useArt(item);
   const heading = productHeading({
@@ -130,6 +132,14 @@ function ItemEditor({ item, onClose, onRestore, onPhoto, onRemove, offer, retail
     if (plKey) privateLabelImages.request(plKey);
   }, [plKey]);
 
+  useEffect(() => {
+    if (!editing) return;
+    const main = rootRef.current?.querySelector(".item-sheet-main");
+    if (main instanceof HTMLElement) main.scrollTop = 0;
+    const body = rootRef.current?.closest(".sheet-body");
+    if (body instanceof HTMLElement) body.scrollTop = 0;
+  }, [editing]);
+
   function saveName() {
     const next = name.trim();
     if (next && next !== item.name) dispatch({ type: "edit-item", itemId: item.id, name: next });
@@ -154,15 +164,24 @@ function ItemEditor({ item, onClose, onRestore, onPhoto, onRemove, offer, retail
     setPreview(null);
   }
 
+  const hasNutri = Boolean(nutrition?.nutriscore);
+
   return (
-    <>
-      <div className="item-sheet-head">
-        <ItemArt item={item} className="item-sheet-art" />
-        <div className="scan-card-text">
-          <h2>{heading.title}</h2>
-          {heading.subtitle && <span>{heading.subtitle}</span>}
-          <NutriScoreMark grade={nutrition?.nutriscore} />
-          <span>{categoryLabel(item.category)}</span>
+    <div ref={rootRef} className={editing ? "item-sheet-panel is-editing" : "item-sheet-panel"} data-testid="item-detail">
+      <div className="item-sheet-main">
+      <header className="pp-hero item-sheet-hero">
+        <div className="pp-art-wrap" style={{ ["--pp-tint" as string]: CATEGORY_TINT[item.category] }}>
+          <ItemArt item={item} className="item-sheet-art product-preview-art pp-art" />
+          {hasNutri && (
+            <div className="pp-nutri">
+              <NutriScoreMark grade={nutrition?.nutriscore} />
+            </div>
+          )}
+        </div>
+        <h2 className="pp-title">{heading.title}</h2>
+        {heading.subtitle && <p className="pp-subtitle">{heading.subtitle}</p>}
+        <div className="pp-pills">
+          <span className="pp-pill pp-pill-category">{categoryLabel(item.category)}</span>
           {offer && retailer && (
             <button
               type="button"
@@ -175,9 +194,9 @@ function ItemEditor({ item, onClose, onRestore, onPhoto, onRemove, offer, retail
             </button>
           )}
         </div>
-      </div>
+      </header>
       {attribution && (
-        <p className="scan-attribution" data-testid="item-attribution">
+        <p className="scan-attribution pp-attribution" data-testid="item-attribution">
           {attribution}
         </p>
       )}
@@ -192,7 +211,7 @@ function ItemEditor({ item, onClose, onRestore, onPhoto, onRemove, offer, retail
         />
       )}
       {crossRetailer && listRetailer && (
-        <p className="sheet-note" data-testid="cross-retailer-note">
+        <p className="item-sheet-note" data-testid="cross-retailer-note">
           Dit is een {retailerName(crossRetailer)}-product. Je hebt nu {retailerName(listRetailer)} geselecteerd.
           {jumboAlt && (
             <>
@@ -208,9 +227,9 @@ function ItemEditor({ item, onClose, onRestore, onPhoto, onRemove, offer, retail
       <MissionBlock item={item} />
 
       {!editing && (
-        <button type="button" className="text-button" data-testid="item-edit-open" onClick={() => setEditing(true)}>
+        <PressButton variant="quiet" wide data-testid="item-edit-open" onClick={() => setEditing(true)}>
           Aanpassen
-        </button>
+        </PressButton>
       )}
 
       {editing && (
@@ -254,7 +273,7 @@ function ItemEditor({ item, onClose, onRestore, onPhoto, onRemove, offer, retail
           <PictureBlock item={item} />
           <div className="item-sheet-actions">
             {!item.ean && (
-              <PressButton variant="secondary" wide data-testid="photo-pack" onClick={onPhoto}>
+              <PressButton variant="quiet" wide data-testid="photo-pack" onClick={onPhoto}>
                 <CameraIcon />
                 {parentPhoto ? "Nieuwe foto" : "Maak foto"}
               </PressButton>
@@ -270,12 +289,13 @@ function ItemEditor({ item, onClose, onRestore, onPhoto, onRemove, offer, retail
           </div>
         </div>
       )}
+      </div>
 
-      <PressButton variant="primary" wide onClick={done}>
+      <PressButton variant="primary" size="l" wide onClick={done}>
         Klaar
       </PressButton>
 
       <AlternativePreviewSheet open={Boolean(preview)} photo={preview} retailer={listRetailer} onClose={() => setPreview(null)} onConfirm={adopt} />
-    </>
+    </div>
   );
 }
