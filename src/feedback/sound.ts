@@ -4,6 +4,8 @@ let context: AudioContext | null = null;
 let enabled = false;
 /** Persistent speech element — primed during unlock so iOS Safari/PWA can autoplay later. */
 let speechElement: HTMLAudioElement | null = null;
+/** Separate clip player so sticker sounds never steal the voice element's src. */
+let stickerClip: HTMLAudioElement | null = null;
 /** Separate element for silent unlock — never steals the speech element's src mid-play. */
 let unlockElement: HTMLAudioElement | null = null;
 let speechPrimed = false;
@@ -116,4 +118,32 @@ export function playFanfare() {
   [523, 659, 784, 1046].forEach((freq, index) => {
     tone(ctx, { freq, start: index * 0.11, length: index === 3 ? 0.5 : 0.16, type: "triangle", gain: 0.16 });
   });
+}
+
+/** Plays a sticker MP3 when sound is on. Autoplay failures stay silent. */
+export function playStickerSound(id: string) {
+  if (!enabled) return;
+  unlockAudio();
+  try {
+    if (!stickerClip) {
+      stickerClip = new Audio();
+      stickerClip.preload = "auto";
+      stickerClip.setAttribute("playsinline", "true");
+    }
+    stickerClip.pause();
+    stickerClip.src = `/stickers/audio/${id}.mp3`;
+    void stickerClip.play().catch(() => {
+      // Browser autoplay can still refuse; the animation is enough.
+    });
+  } catch {
+    // Missing Audio support should never break the celebration.
+  }
+}
+
+export function stopStickerSound() {
+  try {
+    stickerClip?.pause();
+  } catch {
+    // ignore
+  }
 }

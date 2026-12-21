@@ -22,7 +22,7 @@ describe("needsIntro", () => {
     const saved = play([banaan, { type: "save-favorite" }]).saved;
     expect(saved).toHaveLength(1);
     expect(needsIntro({ ...initialState, saved })).toBe(false);
-    expect(needsIntro({ ...initialState, stickers: ["ster"] })).toBe(false);
+    expect(needsIntro({ ...initialState, stickers: ["pinguin"] })).toBe(false);
     expect(needsIntro({ ...initialState, completedAdventures: ["a1"] })).toBe(false);
     const mine = play([{ type: "add-custom", name: "Cashewnoten", itemId: "line-1" }]).mine;
     expect(mine).toHaveLength(1);

@@ -122,8 +122,17 @@ export default defineConfig({
           "**/*.{js,css,html,svg,png,ico,webmanifest,woff,woff2,webp,mp3,opus}",
           ...(existsSync(path.join(rootDir, "server/voice-library/manifest.json")) ? ["voice-library/manifest.json"] : []),
         ],
-        globIgnores: ["og-image.png", "voice-library/**/*.wav"],
+        globIgnores: ["og-image.png", "voice-library/**/*.wav", "stickers/anim/**", "stickers/audio/**"],
         runtimeCaching: [
+          {
+            urlPattern: /\/stickers\/(?:anim|audio)\//,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "karrie-stickers-media-v1",
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: { maxEntries: 64, maxAgeSeconds: 365 * 24 * 60 * 60, purgeOnQuotaError: true },
+            },
+          },
           {
             urlPattern: /\/voice-library\/.*\.(?:wav|mp3|json)$/,
             handler: "CacheFirst",

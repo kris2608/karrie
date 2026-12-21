@@ -68,10 +68,10 @@ export function HowKarrieWorks({ headingRef, onStart }: HowKarrieWorksProps) {
         <div className="howto-art" aria-hidden="true">
           <StarIcon className="howto-star" />
           <span className="sticker-slot">
-            <StickerBadge id="appel" />
+            <StickerBadge id="pinguin" />
           </span>
           <span className="sticker-slot">
-            <StickerBadge id="kar" />
+            <StickerBadge id="karrie-kroon" />
           </span>
         </div>
       </section>

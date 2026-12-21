@@ -1,9 +1,20 @@
-import { Karrie } from "./mascot/Karrie";
-import { ProductArt } from "./ProductArt";
-import { StarIcon } from "./ui/StarIcon";
+import { isStickerId, stickerAnimSrc, stickerStaticSrc } from "../domain/stickers";
 
-export function StickerBadge({ id }: { id: string }) {
-  if (id === "ster") return <StarIcon className="sticker-art" />;
-  if (id === "kar") return <Karrie mood="happy" className="sticker-art" />;
-  return <ProductArt id={id} className="sticker-art" />;
+type StickerBadgeProps = {
+  id: string;
+  animated?: boolean;
+  className?: string;
+};
+
+export function StickerBadge({ id, animated = false, className }: StickerBadgeProps) {
+  if (!isStickerId(id)) return null;
+  return (
+    <img
+      className={className ? `sticker-art ${className}` : "sticker-art"}
+      src={animated ? stickerAnimSrc(id) : stickerStaticSrc(id)}
+      alt=""
+      draggable={false}
+      decoding="async"
+    />
+  );
 }

@@ -42,7 +42,7 @@ describe("loadPersisted", () => {
     get.mockImplementation((_store: string, key: string) => {
       if (key === "adventure") return Promise.resolve({ id: "a1", phase: "draft", items: [], createdAt: 1, updatedAt: 1 });
       if (key === "saved") return Promise.resolve([{ id: "s1", name: "Week", items: [], updatedAt: 1 }]);
-      if (key === "stickers") return Promise.resolve(["star"]);
+      if (key === "stickers") return Promise.resolve(["pinguin", "ster", "appel"]);
       return Promise.resolve(undefined);
     });
     openDB.mockResolvedValue({ get, put, transaction: vi.fn(), objectStoreNames: { contains: () => true } });
@@ -52,7 +52,7 @@ describe("loadPersisted", () => {
     if (!result.ok) return;
     expect(result.data.adventure?.id).toBe("a1");
     expect(result.data.saved).toHaveLength(1);
-    expect(result.data.stickers).toEqual(["star"]);
+    expect(result.data.stickers).toEqual(["pinguin"]);
   });
 
   it("returns unavailable when IndexedDB cannot open", async () => {

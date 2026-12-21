@@ -1,0 +1,187 @@
+import { useReducedMotion } from "motion/react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { StickerBadge } from "../../components/StickerBadge";
+import { foilClearedRatio, SCRATCH_BRUSH_RADIUS, shouldRevealFoil } from "../../domain/scratch";
+import { stickerLabel, type StickerId } from "../../domain/stickers";
+import { playStickerSound, unlockAudio } from "../../feedback/sound";
+
+type ScratchCardProps = {
+  stickerId: StickerId;
+  onRevealed?: () => void;
+};
+
+function paintFoil(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  const foil = ctx.createLinearGradient(0, 0, width, height);
+  foil.addColorStop(0, "#cfd6de");
+  foil.addColorStop(0.45, "#f7f8fa");
+  foil.addColorStop(1, "#b7c0ca");
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = foil;
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = "rgba(70, 82, 94, 0.42)";
+  ctx.font = "900 28px Nunito, Trebuchet MS, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("Kras!", width / 2, height / 2);
+}
+
+function scratchDot(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.beginPath();
+  ctx.arc(x, y, SCRATCH_BRUSH_RADIUS, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function scratchLine(ctx: CanvasRenderingContext2D, fromX: number, fromY: number, toX: number, toY: number) {
+  const dx = toX - fromX;
+  const dy = toY - fromY;
+  const distance = Math.hypot(dx, dy);
+  const steps = Math.max(1, Math.ceil(distance / (SCRATCH_BRUSH_RADIUS * 0.45)));
+  for (let index = 0; index <= steps; index += 1) {
+    const t = index / steps;
+    scratchDot(ctx, fromX + dx * t, fromY + dy * t);
+  }
+}
+
+export function ScratchCard({ stickerId, onRevealed }: ScratchCardProps) {
+  const reduced = useReducedMotion() ?? false;
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const drawing = useRef(false);
+  const last = useRef<{ x: number; y: number } | null>(null);
+  const revealedRef = useRef(false);
+  const [revealed, setRevealed] = useState(false);
+
+  const reveal = useCallback(() => {
+    if (revealedRef.current) return;
+    revealedRef.current = true;
+    setRevealed(true);
+    playStickerSound(stickerId);
+    onRevealed?.();
+  }, [onRevealed, stickerId]);
+
+  useEffect(() => {
+    revealedRef.current = false;
+    setRevealed(false);
+  }, [stickerId]);
+
+  useEffect(() => {
+    if (revealed) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+
+    let lastSize = "";
+    const fit = () => {
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(1, Math.round(rect.width));
+      const height = Math.max(1, Math.round(rect.height));
+      const ratio = window.devicePixelRatio || 1;
+      const size = `${width}x${height}x${ratio}`;
+      if (size === lastSize) return;
+      lastSize = size;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      paintFoil(ctx, width, height);
+    };
+
+    fit();
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
+    observer?.observe(canvas);
+    window.addEventListener("resize", fit);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, [revealed, stickerId]);
+
+  function point(event: PointerEvent<HTMLCanvasElement>) {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  }
+
+  function maybeReveal() {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d", { willReadFrequently: true });
+    if (!canvas || !ctx) return;
+    const ratio = foilClearedRatio(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+    if (shouldRevealFoil(ratio)) reveal();
+  }
+
+  function onPointerDown(event: PointerEvent<HTMLCanvasElement>) {
+    if (revealed) return;
+    unlockAudio();
+    if (reduced) {
+      reveal();
+      return;
+    }
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drawing.current = true;
+    const next = point(event);
+    const ctx = canvasRef.current?.getContext("2d");
+    if (!next || !ctx) return;
+    last.current = next;
+    scratchDot(ctx, next.x, next.y);
+    maybeReveal();
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLCanvasElement>) {
+    if (!drawing.current || revealed) return;
+    const next = point(event);
+    const ctx = canvasRef.current?.getContext("2d");
+    if (!next || !ctx || !last.current) return;
+    scratchLine(ctx, last.current.x, last.current.y, next.x, next.y);
+    last.current = next;
+    maybeReveal();
+  }
+
+  function onPointerUp(event: PointerEvent<HTMLCanvasElement>) {
+    drawing.current = false;
+    last.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    maybeReveal();
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLCanvasElement>) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      unlockAudio();
+      reveal();
+    }
+  }
+
+  return (
+    <div className="scratch-card" data-testid="scratch-card" data-revealed={revealed ? "true" : "false"}>
+      <div className="scratch-sticker">
+        <span className="sticker-slot sticker-scratch">
+          <StickerBadge id={stickerId} animated={revealed} />
+        </span>
+      </div>
+      {!revealed && (
+        <canvas
+          ref={canvasRef}
+          className="scratch-foil"
+          data-testid="scratch-foil"
+          role="button"
+          tabIndex={0}
+          aria-label={`Kras de sticker ${stickerLabel(stickerId)} vrij`}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onKeyDown={onKeyDown}
+        />
+      )}
+      {!revealed && (
+        <button type="button" className="sr-only" data-testid="scratch-reveal" onClick={() => { unlockAudio(); reveal(); }}>
+          Onthul de sticker
+        </button>
+      )}
+    </div>
+  );
+}

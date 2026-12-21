@@ -29,8 +29,8 @@ it("bewaart een mis-tik als ongedaan en geeft een sticker aan het eind", () => {
 
   for (let step = 0; step < 4; step += 1) state = reducer(state, { type: "found" });
   expect(state.adventure?.phase).toBe("done");
-  expect(state.adventure?.stickerId).toBe("ster");
-  expect(state.stickers).toEqual(["ster"]);
+  expect(state.adventure?.stickerId).toBe("pinguin");
+  expect(state.stickers).toEqual(["pinguin"]);
   expect(state.saved[0]?.items).toHaveLength(4);
 
   state = reducer(state, { type: "undo" });
@@ -45,6 +45,11 @@ it("telt twee keer gevonden als precies twee producten", () => {
   expect(state.adventure?.items.filter((item) => item.status === "found")).toHaveLength(2);
   expect(state.adventure?.history).toHaveLength(2);
   expect(state.adventure?.phase).toBe("shopping");
+});
+
+it("filtert oude sticker-IDs bij het laden", () => {
+  const hydrated = reducer(initialState, { type: "hydrate", data: { stickers: ["ster", "pinguin", "appel", "kar"] } });
+  expect(hydrated.stickers).toEqual(["pinguin"]);
 });
 
 it("bewaart de geluidsinstelling en zet die standaard uit", () => {

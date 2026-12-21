@@ -355,7 +355,7 @@ export function HomeScreen() {
       </Sheet>
 
       <Sheet open={stickersOpen} onClose={closeStickers} label="Stickerboek">
-        <StickerBook stickers={[...new Set(stickers)]} onClose={closeStickers} />
+        <StickerBook stickers={stickers} onClose={closeStickers} />
       </Sheet>
 
       <Sheet open={parentOpen} onClose={closeParent} label={viewLabels[view]}>

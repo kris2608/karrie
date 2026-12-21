@@ -7,7 +7,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ProductArt } from "../src/components/ProductArt";
 import { Karrie } from "../src/components/mascot/Karrie";
-import { StickerBadge } from "../src/components/StickerBadge";
 import { StarIcon } from "../src/components/ui/StarIcon";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -50,7 +49,8 @@ const css = `
   .mascot svg{width:100%;height:auto}
   .rewards{display:flex;gap:20px;align-items:center}
   .star{width:72px;height:72px;color:#ffd23f}
-  .sticker{width:88px;height:88px}
+  .sticker{width:88px;height:88px;border-radius:50%;overflow:hidden;background:transparent}
+  .sticker img{width:100%;height:100%;object-fit:contain}
 `;
 
 function page(body: string): string {
@@ -102,8 +102,8 @@ const stickersHtml = page(`
     <p class="title">Sterren &amp; stickers</p>
     <div class="row rewards" style="justify-content:center">
       <span class="star">${renderToStaticMarkup(createElement(StarIcon, { className: "star" }))}</span>
-      <span class="sticker">${renderToStaticMarkup(createElement(StickerBadge, { id: "appel" }))}</span>
-      <span class="sticker">${renderToStaticMarkup(createElement(StickerBadge, { id: "kar" }))}</span>
+      <span class="sticker"><img src="${pathToFileURL(path.join(root, "public", "stickers", "static", "pinguin.webp")).href}" alt=""></span>
+      <span class="sticker"><img src="${pathToFileURL(path.join(root, "public", "stickers", "static", "karrie-kroon.webp")).href}" alt=""></span>
     </div>
   </div>
 `);

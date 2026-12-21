@@ -14,7 +14,7 @@ import {
 import { assignBonuses, declineKey } from "../domain/discovery";
 import { SCORING } from "../domain/scoring";
 import { rememberCompleted } from "../domain/feedback";
-import { nextSticker } from "../domain/stickers";
+import { isStickerId, knownStickers, nextSticker } from "../domain/stickers";
 import { MINE_LIMIT, mineKey, remember as rememberMine } from "../domain/mine";
 import { categoryIcon } from "../domain/categoryIcon";
 import { customName, customProductId, nameTaken, singularKey, suggestion } from "../domain/customProduct";
@@ -497,8 +497,12 @@ function collected(state: AppState, items: AdventureItem[]): AppState {
   if (!state.adventure) return state;
   const history = withHistory(state, state.adventure);
   if (isComplete(items)) {
-    const stickerId = state.adventure.stickerId ?? nextSticker(state.stickers);
-    const stickers = state.stickers.includes(stickerId) ? state.stickers : [...state.stickers, stickerId];
+    const earned = knownStickers(state.stickers);
+    const stickerId =
+      state.adventure.stickerId && isStickerId(state.adventure.stickerId)
+        ? state.adventure.stickerId
+        : nextSticker(earned, state.completedAdventures.length);
+    const stickers = earned.includes(stickerId) ? earned : [...earned, stickerId];
     const adventure = touch(state.adventure, { items, history, phase: "done", stickerId });
     const completedAdventures = rememberCompleted(state.completedAdventures, state.adventure.id);
     return { ...state, stickers, adventure, saved: upsertSaved(state.saved, adventure), completedAdventures };
@@ -556,7 +560,7 @@ export function reducer(state: AppState, action: Action): AppState {
         saved: Array.isArray(action.data.saved)
           ? action.data.saved.map((list) => ({ ...list, items: list.items.map((item) => normalizeSharedImageChoice(item)) }))
           : [],
-        stickers: Array.isArray(action.data.stickers) ? action.data.stickers : [],
+        stickers: knownStickers(Array.isArray(action.data.stickers) ? action.data.stickers : []),
         categoryOrder: mergeCategoryOrder(action.data.categoryOrder),
         settings,
         declined: Array.isArray(action.data.declined) ? action.data.declined : [],
