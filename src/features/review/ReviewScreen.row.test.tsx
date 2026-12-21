@@ -145,4 +145,16 @@ describe("ReviewScreen item row", () => {
     expect(screen.queryByLabelText("Categorie omhoog")).toBeNull();
     expect(screen.queryByLabelText("Categorie omlaag")).toBeNull();
   });
+
+  it("styles Toevoegen as a teal secondary action", () => {
+    render(
+      <MemoryRouter>
+        <ReviewScreen />
+      </MemoryRouter>,
+    );
+    const add = screen.getByTestId("add-products");
+    expect(add.className).toContain("pbtn-secondary");
+    expect(add.className).not.toContain("pbtn-quiet");
+    expect(add.className).not.toContain("pbtn-primary");
+  });
 });
