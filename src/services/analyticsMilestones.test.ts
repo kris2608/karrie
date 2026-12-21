@@ -78,7 +78,7 @@ describe("analytics milestones", () => {
   });
 
   it("does not treat an existing install as newly acquired", async () => {
-    await bootstrapAnalytics(base({ completedAdventures: ["a1"], stickers: ["ster"] }), "2026-11-09");
+    await bootstrapAnalytics(base({ completedAdventures: ["a1"], stickers: ["pinguin"] }), "2026-11-09");
     expect(track).not.toHaveBeenCalled();
   });
 

@@ -4,13 +4,13 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { Karrie } from "../../components/mascot/Karrie";
 import { Chest } from "../../components/rewards/Chest";
 import { celebrate } from "../../components/rewards/confetti";
-import { StickerBadge } from "../../components/StickerBadge";
 import { PressButton } from "../../components/ui/PressButton";
 import { StarIcon } from "../../components/ui/StarIcon";
 import { feedbackUrl, wantsFeedbackInvite } from "../../domain/feedback";
 import { foundCount } from "../../domain/shopQueue";
 import { starTotal } from "../../domain/scoring";
-import { stickerLabel } from "../../domain/stickers";
+import { resolveStickerId, stickerLabel } from "../../domain/stickers";
+import { ScratchCard } from "./ScratchCard";
 import { buzz } from "../../feedback/haptics";
 import { playFanfare } from "../../feedback/sound";
 import { softSpring } from "../../motion/variants";
@@ -23,13 +23,14 @@ const CHEST_AT = 0.5;
 const FEEDBACK_AT = CHEST_AT + 1.7;
 
 export function CompleteScreen() {
-  const { adventure, completedAdventures, feedbackAsked, dispatch } = useAdventure();
+  const { adventure, completedAdventures, feedbackAsked, stickers, dispatch } = useAdventure();
   const navigate = useNavigate();
   const reduced = useReducedMotion() ?? false;
   const stars = adventure ? starTotal(adventure.items) : 0;
   const bonus = adventure ? stars - foundCount(adventure.items) : 0;
   const [shown, setShown] = useState(reduced ? stars : 0);
   const [inviteReady, setInviteReady] = useState(reduced);
+  const [stickerRevealed, setStickerRevealed] = useState(false);
   const fired = useRef(false);
   const invite = wantsFeedbackInvite(completedAdventures, feedbackAsked);
 
@@ -81,7 +82,7 @@ export function CompleteScreen() {
 
   if (!adventure || adventure.phase !== "done") return <Navigate to="/" replace />;
 
-  const sticker = adventure.stickerId ?? "ster";
+  const sticker = resolveStickerId(adventure.stickerId, stickers);
   const flyers = reduced ? 0 : Math.min(stars, 5);
 
   function askFeedback() {
@@ -119,19 +120,18 @@ export function CompleteScreen() {
       </p>
       {bonus > 0 && <p className="bonus-line">Waarvan {bonus} extra sterren van bonusmissies!</p>}
 
-      <motion.div
-        className="sticker-prize"
-        initial={{ scaleX: 0, rotate: -12, opacity: 0 }}
-        animate={{ scaleX: [0, 1.08, 1], rotate: [-12, 4, 0], opacity: 1 }}
-        transition={{ delay: reduced ? 0 : CHEST_AT + 1.1, duration: 0.5, ease: "easeOut" }}
-      >
-        <span className="sticker-slot sticker-big">
-          <StickerBadge id={sticker} />
-        </span>
+      <div className="sticker-prize">
+        <ScratchCard stickerId={sticker} onRevealed={() => setStickerRevealed(true)} />
         <p>
-          Nieuwe sticker: <strong>{stickerLabel(sticker)}</strong>
+          {stickerRevealed ? (
+            <>
+              Nieuwe sticker: <strong>{stickerLabel(sticker)}</strong>
+            </>
+          ) : (
+            <>Kras de sticker vrij!</>
+          )}
         </p>
-      </motion.div>
+      </div>
 
       {invite && inviteReady && (
         <motion.aside

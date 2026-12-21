@@ -1,5 +1,6 @@
 import { openDB } from "idb";
 import { DEFAULT_CATEGORY_ORDER, mergeCategoryOrder } from "../domain/categories";
+import { knownStickers } from "../domain/stickers";
 import type { Adventure, CategoryId, SavedItem, SavedList } from "../domain/types";
 import { defaultSettings, type Settings } from "../state/reducer";
 
@@ -147,7 +148,7 @@ export async function loadPersisted(): Promise<LoadPersistedResult> {
       data: {
         adventure: adventure ?? null,
         saved: saved ?? [],
-        stickers: stickers ?? [],
+        stickers: knownStickers(Array.isArray(stickers) ? stickers : []),
         categoryOrder: mergeCategoryOrder(categoryOrder),
         settings: { ...defaultSettings, ...settings },
         declined: Array.isArray(discovery?.declined) ? discovery.declined : [],
