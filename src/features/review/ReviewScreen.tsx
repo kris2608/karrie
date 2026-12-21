@@ -231,7 +231,7 @@ export function ReviewScreen() {
         </motion.section>
       ))}
       {groups.length > 0 && (
-        <PressButton variant="quiet" wide className="review-add" data-testid="add-products" onClick={() => navigate("/toevoegen")}>
+        <PressButton variant="secondary" wide className="review-add" data-testid="add-products" onClick={() => navigate("/toevoegen")}>
           <svg viewBox="0 0 24 24" aria-hidden="true" className="dock-icon">
             <path d="M12 6v12M6 12h12" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
           </svg>
