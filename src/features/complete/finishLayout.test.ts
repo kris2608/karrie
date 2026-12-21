@@ -25,4 +25,11 @@ describe("finish screen scratch layout", () => {
     expect(bodiesFor(".complete-celebrate-mascot").join("\n")).toMatch(/min\(240px,\s*62vw\)/);
     expect(bodiesFor(".vriendje-spotlight-art").join("\n")).toMatch(/min\(240px,\s*68vw\)/);
   });
+
+  it("centers a rounded scratch card without pinning a bottom action", () => {
+    expect(bodiesFor(".complete.is-scratch").join("\n")).toMatch(/justify-content:\s*center/);
+    expect(bodiesFor(".complete-scratch").join("\n")).toMatch(/justify-content:\s*center/);
+    expect(bodiesFor(".sticker-prize").join("\n")).toMatch(/border-radius:\s*28px/);
+    expect(bodiesFor(".complete-actions").join("\n")).not.toMatch(/margin-top:\s*auto/);
+  });
 });
