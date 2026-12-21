@@ -2233,18 +2233,26 @@ a.settings-link { text-decoration: none; color: inherit; }
 
 /* Review */
 
-.screen-review { padding-bottom: calc(var(--safe-bottom) + 112px); }
+.screen-review { padding-bottom: calc(var(--safe-bottom) + 128px); }
 .topbar-review {
   position: relative;
   min-height: 48px;
   margin-bottom: var(--space-3);
 }
+.topbar-review > .round-button,
+.topbar-review .review-header-icon,
+.review-header-spacer {
+  width: 44px;
+  height: 44px;
+}
+.topbar-review > .round-button svg,
+.topbar-review .review-header-icon svg { width: 20px; height: 20px; }
 .topbar-review .topbar-title {
   position: absolute;
   left: 50%;
   top: 50%;
   display: block;
-  max-width: calc(100% - 176px);
+  max-width: calc(100% - 128px);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -2255,50 +2263,12 @@ a.settings-link { text-decoration: none; color: inherit; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.review-header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
 .review-header-icon {
-  width: 44px;
-  height: 44px;
   color: var(--ink-soft);
   background: #fff;
   box-shadow: var(--shadow-card);
 }
-.review-header-icon svg { width: 20px; height: 20px; }
-.review-header-icon span {
-  font-size: 1.35rem;
-  font-weight: 900;
-  letter-spacing: 0.04em;
-  line-height: 1;
-}
-.review-overflow { position: relative; }
-.review-overflow-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 20;
-  display: grid;
-  min-width: 196px;
-  padding: 6px;
-  border-radius: var(--radius-s);
-  background: #fff;
-  box-shadow: var(--shadow-float);
-}
-.review-overflow-item {
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: 12px;
-  color: var(--ink);
-  font-weight: 800;
-  text-align: left;
-  background: transparent;
-  cursor: pointer;
-}
-.review-overflow-item.is-danger { color: var(--coral-shade); }
+.review-header-spacer { flex: none; }
 .review-quick-add {
   display: flex;
   align-items: center;
@@ -2334,6 +2304,14 @@ a.settings-link { text-decoration: none; color: inherit; }
   cursor: pointer;
 }
 .review-quick-add-scan svg { width: 22px; height: 22px; }
+.screen-review .clear-list {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-5);
+  margin-bottom: var(--space-2);
+  color: var(--coral-shade);
+  text-align: center;
+}
 .category-block {
   margin-top: var(--space-4);
   padding: var(--space-3);
@@ -3854,7 +3832,7 @@ a.settings-link { text-decoration: none; color: inherit; }
   white-space: nowrap;
 }
 .offer-bar { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
-.screen-review .offer-bar { margin-top: 0; }
+.screen-review .offer-bar { margin-top: 0; margin-bottom: var(--space-3); }
 .offer-summary { display: flex; align-items: center; gap: 6px; color: var(--orange-shade); font-weight: 900; }
 .offer-summary svg { width: 20px; height: 20px; flex: none; color: var(--orange); }
 .offer-attribution { color: var(--ink-mute); font-size: 0.8rem; font-weight: 700; }
@@ -4093,25 +4071,40 @@ a.settings-link { text-decoration: none; color: inherit; }
   gap: var(--space-3);
   padding:
     var(--space-3)
-    calc(var(--safe-right) + var(--space-3))
+    calc(var(--safe-right) + var(--space-4))
     calc(var(--safe-bottom) + var(--space-3))
-    calc(var(--safe-left) + var(--space-3));
+    calc(var(--safe-left) + var(--space-4));
   background: color-mix(in srgb, var(--paper) 82%, transparent);
   backdrop-filter: blur(12px);
 }
 .review-dock-count {
   margin: 0;
+  min-width: 0;
   color: var(--ink-mute);
   font-size: 0.95rem;
   font-weight: 800;
 }
-.dock-review.dock-fixed > .review-dock-start {
+.review-dock-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+.review-dock-save {
+  width: 46px;
+  height: 46px;
+  color: var(--ink-soft);
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+.review-dock-save svg { width: 22px; height: 22px; }
+.dock-review.dock-fixed .review-dock-start {
   flex: none;
   min-height: 46px;
   padding: 0 var(--space-4);
   font-size: 1rem;
 }
-.screen-review { padding-bottom: calc(var(--safe-bottom) + 112px); }
+.screen-review { padding-bottom: calc(var(--safe-bottom) + 128px); }
 .home-resume {
   display: grid;
   gap: var(--space-3);
