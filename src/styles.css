@@ -3598,8 +3598,8 @@ a.settings-link { text-decoration: none; color: inherit; }
 .screen-review { padding-bottom: calc(var(--safe-bottom) + 190px); }
 .home-resume {
   display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3);
+  gap: var(--space-3);
+  padding: calc(var(--space-3) + 6px);
   border-radius: var(--radius-l);
   background: var(--card);
   box-shadow: var(--shadow-card);
@@ -3637,10 +3637,10 @@ a.settings-link { text-decoration: none; color: inherit; }
 }
 
 /* --- Rustiger beginscherm voor wie al een lijstje heeft --- */
-.home-calm { gap: var(--space-6); }
+.home-calm { gap: calc(var(--space-6) + 16px); }
 .home-calm .home-mascot { width: min(250px, 66vw); }
-.home-calm .home-actions { gap: var(--space-2); }
-.home-calm .home-resume { gap: var(--space-2); padding: var(--space-3); }
+.home-calm .home-actions { gap: var(--space-2); width: min(100%, 356px); }
+.home-calm .home-resume { gap: var(--space-3); padding: calc(var(--space-3) + 6px); }
 .home-calm .home-resume .pbtn-l { min-height: 60px; font-size: 1.2rem; }
 .home-links { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
 .home-links .text-button { padding: var(--space-2); font-size: 0.98rem; }
@@ -3653,6 +3653,10 @@ a.settings-link { text-decoration: none; color: inherit; }
 }
 .home-calm .sticker-preview-head { color: var(--ink-soft); }
 .home-calm .sticker-preview-row .sticker-slot.sticker-mini { width: 34px; height: 34px; }
+@media (max-height: 680px) {
+  .home-calm { gap: calc(var(--space-6) + 12px); }
+  .home-calm .home-mascot { width: min(216px, 58vw); }
+}
 
 /* --- Voorstel: tegel voor producten zonder foto of tekening --- */
 .fallback-tile {
