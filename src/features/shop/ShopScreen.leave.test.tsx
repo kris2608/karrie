@@ -98,7 +98,11 @@ describe("ShopScreen leave", () => {
     expect(screen.getByRole("dialog", { name: "Nog te vinden" }).querySelector(".sheet-handle [data-testid='sheet-close']")).toBeNull();
 
     const footer = list.querySelector(".bekijk-lijstje-foot");
-    expect(footer?.querySelector("[data-testid='bekijk-continue']")?.textContent).toBe("Verder speuren");
+    const continueHunt = footer?.querySelector("[data-testid='bekijk-continue']");
+    expect(continueHunt?.textContent).toBe("Verder speuren");
+    expect(continueHunt?.className).toContain("pbtn-primary");
+    expect(continueHunt?.className).toContain("pbtn-l");
+    expect(continueHunt?.className).not.toContain("pbtn-secondary");
     const stop = screen.getByTestId("stop-adventure");
     expect(footer?.contains(stop)).toBe(true);
     expect(stop.textContent).toBe("Stoppen met speuren");
@@ -107,9 +111,12 @@ describe("ShopScreen leave", () => {
     fireEvent.click(stop);
     const leave = screen.getByTestId("leave-shop");
     expect(leave.textContent).toContain("Stoppen met speuren?");
-    expect(screen.getByTestId("leave-stay").className).toContain("pbtn-secondary");
+    expect(screen.getByTestId("leave-stay").className).toContain("pbtn-primary");
+    expect(screen.getByTestId("leave-stay").className).toContain("pbtn-l");
+    expect(screen.getByTestId("leave-stay").className).not.toContain("pbtn-secondary");
     expect(screen.getByTestId("leave-stay").className).not.toContain("pbtn-go");
     expect(screen.getByTestId("leave-home").textContent).toBe("Naar het begin");
+    expect(screen.getByTestId("leave-home").className).toContain("pbtn-quiet");
     expect(screen.getByRole("dialog", { name: "Stop met speuren" }).querySelector("[data-testid='sheet-close']")).toBeNull();
 
     fireEvent.click(screen.getByTestId("leave-stay"));
