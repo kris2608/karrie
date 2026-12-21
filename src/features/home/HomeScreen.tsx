@@ -159,6 +159,17 @@ export function HomeScreen() {
     navigate("/controleren");
   }
 
+  function addToList() {
+    navigate("/toevoegen");
+  }
+
+  const listTitle = adventure ? (listName(adventure) ?? adventure.name) : "";
+  const listCountLabel = shopping
+    ? `${remainingCount} nog te vinden`
+    : adventure
+      ? `${adventure.items.length} ${adventure.items.length === 1 ? "product" : "producten"}`
+      : "";
+
   return (
     <main className={firstHome ? "screen home home-first" : shopping || draft ? "screen home home-calm" : "screen home"}>
       <HomeScene />
@@ -246,21 +257,26 @@ export function HomeScreen() {
         >
           {(shopping || draft) && adventure && (
             <section className="home-resume" data-testid="home-resume-card" aria-label="Je lijstje">
-              <div className="home-resume-head">
+              <button
+                type="button"
+                className="home-resume-head"
+                data-testid="open-list"
+                aria-label={`${listTitle} · ${listCountLabel}. Open lijstje`}
+                onClick={viewActiveList}
+              >
                 <span className="home-resume-art" aria-hidden="true">
                   {resumeArt.map((item) => (
                     <ItemArt key={item.id} item={item} />
                   ))}
                 </span>
                 <span className="home-resume-text">
-                  <strong>{listName(adventure) ?? adventure.name}</strong>
-                  <small>
-                    {shopping
-                      ? `${remainingCount} nog te vinden`
-                      : `${adventure.items.length} ${adventure.items.length === 1 ? "product" : "producten"}`}
-                  </small>
+                  <strong>{listTitle}</strong>
+                  <small>{listCountLabel}</small>
                 </span>
-              </div>
+                <span className="home-resume-chevron" aria-hidden="true">
+                  ›
+                </span>
+              </button>
               {shopping ? (
                 <>
                   <PressButton variant="quiet" size="l" wide className="home-resume-add" data-testid="view-list" onClick={viewActiveList}>
@@ -273,11 +289,11 @@ export function HomeScreen() {
                 </>
               ) : (
                 <>
-                  <PressButton variant="quiet" size="l" wide className="home-resume-add" data-testid="resume-adventure" onClick={resumeAdventure}>
+                  <PressButton variant="quiet" size="l" wide className="home-resume-add" data-testid="add-from-home" onClick={addToList}>
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M12 6v12M6 12h12" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
                     </svg>
-                    Lijstje aanvullen
+                    Toevoegen
                   </PressButton>
                   <PressButton variant="primary" size="l" wide data-testid="start-from-home" onClick={() => hunt.start()}>
                     Start speurtocht

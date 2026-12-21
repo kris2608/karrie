@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { CATEGORIES } from "../../domain/categories";
 import { customAddLabel, orderedCatalogResults, pinnedCatalogGeneric } from "../../domain/addSearch";
 import { customProductId } from "../../domain/customProduct";
@@ -178,6 +178,7 @@ export function AddScreen() {
   const state = useAdventure();
   const { adventure, mine, settings, dispatch } = state;
   const navigate = useNavigate();
+  const location = useLocation();
   useEffect(() => {
     markAppUsed();
   }, []);
@@ -212,6 +213,12 @@ export function AddScreen() {
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
   const [forgetConfirm, setForgetConfirm] = useState<SavedItem | null>(null);
   const photo = useRef<PhotoFlowHandle>(null);
+  useEffect(() => {
+    if (!(location.state as { scan?: boolean } | null)?.scan) return;
+    dispatch({ type: "hint-seen", hint: "camera" });
+    photo.current?.open();
+    navigate(".", { replace: true, state: null });
+  }, [location.state, dispatch, navigate]);
   const { notice, show, dismiss } = useNotice();
   const sheetOpen = newName !== null || pasteOpen || pickingStore || preview !== null || forgetConfirm !== null;
   const onPullRefresh = useCallback(async () => {

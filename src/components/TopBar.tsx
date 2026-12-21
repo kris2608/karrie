@@ -7,6 +7,7 @@ export function TopBar({
   label = "Terug",
   action,
   leading,
+  className,
 }: {
   title: string;
   to?: string;
@@ -14,9 +15,10 @@ export function TopBar({
   action?: ReactNode;
   /** Replaces the default back link when provided. */
   leading?: ReactNode;
+  className?: string;
 }) {
   return (
-    <header className="topbar">
+    <header className={["topbar", className].filter(Boolean).join(" ")}>
       {leading ?? (
         <Link to={to} className="round-button" aria-label={label}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
