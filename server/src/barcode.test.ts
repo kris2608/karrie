@@ -112,6 +112,34 @@ describe("Open Food Facts records", () => {
     expect(fromOff(CALVE, {})).toBeNull();
     expect(fromOff(CALVE, { ...OFF_CALVE, code: OTHER })).toBeNull();
   });
+
+  it("accepts the real Open Food Facts v3 EAN-8 record for Raak Zero 87331028", () => {
+    const raak: OffProduct = {
+      code: "87331028",
+      product_name: "Zero vruchtensiroop",
+      product_name_nl: "Zero vruchtensiroop",
+      brands: "Raak",
+      quantity: "750 ml",
+      image_front_url: "https://images.openfoodfacts.org/images/products/000/008/733/1028/front_nl.15.400.jpg",
+      categories_tags: ["en:syrups", "en:strawberry-syrups"],
+      nutriscore_grade: "unknown",
+      nutriments: { "energy-kcal_100g": 1, sugars_100g: 0, salt_100g: 9, fat_100g: 0 },
+      ingredients_text_nl: "Water, vruchtensap uit concentraat 8%",
+    };
+    expect(fromOff("87331028", raak)).toEqual({
+      status: "off-exact",
+      product: {
+        name: "Zero vruchtensiroop",
+        brand: "Raak",
+        quantity: "750 ml",
+        imageUrl: raak.image_front_url,
+        categories: ["en:syrups", "en:strawberry-syrups"],
+        per100: { energyKcal: 1, fat: 0, sugars: 0, salt: 9 },
+        ingredients: "Water, vruchtensap uit concentraat 8%",
+      },
+    });
+    expect(fromOff("87331028", { ...raak, code: "0000087331028" })?.product.brand).toBe("Raak");
+  });
 });
 
 describe("web page check", () => {
@@ -192,6 +220,57 @@ describe("barcode lookup", () => {
     const { lookup, calls } = setup({ page: SHOP_HTML, web: webResponse({ name: "Pindakaas Naturel", sourceUrl: "https://made-up.example/p" }, []) });
     expect(await lookup.lookup(OTHER, { allowWeb: true })).toMatchObject({ answer: { status: "none" } });
     expect(calls.some((call) => call.url.includes("made-up.example"))).toBe(false);
+  });
+
+  it("finds the EAN-8 Raak syrup 87331028 from Open Food Facts", async () => {
+    const raak: OffProduct = {
+      code: "87331028",
+      product_name_nl: "Zero vruchtensiroop",
+      brands: "Raak",
+      quantity: "750 ml",
+      image_front_url: "https://images.openfoodfacts.org/images/products/000/008/733/1028/front_nl.15.400.jpg",
+    };
+    const { lookup, calls } = setup({ off: (url) => (url.includes("87331028") ? offResponse(raak) : offResponse(null, 404)) });
+    expect(await lookup.lookup("87331028", { allowWeb: false })).toMatchObject({
+      ok: true,
+      lookupSource: "open_food_facts",
+      answer: { ean: "87331028", status: "off-exact", product: { name: "Zero vruchtensiroop", brand: "Raak", quantity: "750 ml" } },
+    });
+    expect(calls[0].url).toContain("/api/v3/product/87331028?");
+  });
+
+  it("keeps barcode misses only for a short window in memory and Postgres", async () => {
+    let time = 1_000_000;
+    const puts: { key: string; expiresAt: number }[] = [];
+    const lookup = createBarcodeLookup(
+      {
+        userAgent: "Karrie/1.0 (https://karrieapp.onrender.com)",
+        web: {
+          client: { responses: { create: async () => webResponse({ found: false }) } },
+          model: "m",
+        },
+        catalog: {
+          byGtin: async () => null,
+          cacheGet: async () => null,
+          cachePut: async (key, _kind, _payload, expiresAt) => {
+            puts.push({ key, expiresAt });
+          },
+          rememberSeen: async () => undefined,
+          upsertBarcodeRecord: async () => null,
+          packForGtin: async () => null,
+        },
+      },
+      async () => offResponse(null, 404),
+      () => time,
+      async () => undefined,
+    );
+    expect(BARCODE_RULES.missTtlMs).toBeGreaterThanOrEqual(5 * 60 * 1000);
+    expect(BARCODE_RULES.missTtlMs).toBeLessThanOrEqual(10 * 60 * 1000);
+    expect(await lookup.lookup(OTHER, { allowWeb: true })).toMatchObject({ ok: true, cached: false, answer: { status: "none" } });
+    expect(puts).toEqual([{ key: `barcode:${OTHER}`, expiresAt: time + BARCODE_RULES.missTtlMs }]);
+    expect(await lookup.lookup(OTHER, { allowWeb: true })).toMatchObject({ cached: true, answer: { status: "none" } });
+    time += BARCODE_RULES.missTtlMs + 1;
+    expect(await lookup.lookup(OTHER, { allowWeb: true })).toMatchObject({ cached: false, answer: { status: "none" } });
   });
 
   it("skips the web search when the budget is spent, and only briefly remembers that miss", async () => {

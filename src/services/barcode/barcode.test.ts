@@ -95,7 +95,7 @@ describe("barcode lookup on the device", () => {
     expect(requests).toHaveLength(2);
   });
 
-  it("remembers a miss for a day and never caches an error", async () => {
+  it("remembers a miss for two minutes and never caches an error", async () => {
     const miss = setup(ok({ ean: CALVE, status: "none", at: 1 }, "postgres"));
     expect(await miss.lookup(CALVE, [])).toEqual({ status: "none", ean: CALVE, lookupSource: "postgres" });
     await miss.lookup(CALVE, []);

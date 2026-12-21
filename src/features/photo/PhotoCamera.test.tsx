@@ -128,20 +128,22 @@ describe("PhotoCamera shutter during barcode detection", () => {
 });
 
 describe("PhotoCamera live scanning indicator", () => {
-  it("shows the live pill while scanning idle", () => {
+  it("shows the live pill and scan line while scanning idle", () => {
     renderCamera();
-    expect(screen.getByTestId("camera-live")).toBeTruthy();
-    expect(screen.queryByTestId("camera-scanline")).toBeNull();
+    expect(screen.getByTestId("camera-live").textContent).toContain("Zoekt streepjescode…");
+    expect(screen.getByTestId("camera-scanline")).toBeTruthy();
   });
 
-  it("hides the live pill when a barcode is sighted", () => {
+  it("hides the live pill and scan line when a barcode is sighted", () => {
     renderCamera();
     act(() => reportSighting?.(SIGHTING));
     expect(screen.queryByTestId("camera-live")).toBeNull();
+    expect(screen.queryByTestId("camera-scanline")).toBeNull();
   });
 
-  it("hides the live pill while a barcode lookup is running", () => {
+  it("hides the live pill and scan line while a barcode lookup is running", () => {
     renderCamera({ barcodeStatus: "looking" });
     expect(screen.queryByTestId("camera-live")).toBeNull();
+    expect(screen.queryByTestId("camera-scanline")).toBeNull();
   });
 });

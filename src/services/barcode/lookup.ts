@@ -36,8 +36,8 @@ export const BARCODE_CLIENT_RULES = {
   conflictTtlMs: DAY,
   /** When online, refresh a still-fresh cache entry after this age so central repairs arrive. */
   revalidateAfterMs: 6 * 60 * 60 * 1000,
-  /** The server remembers misses for a week; a day here lets a newly added Open Food Facts record show up sooner. */
-  missTtlMs: DAY,
+  /** Misses stay cached only briefly so rescanning retries after a transient lookup miss. */
+  missTtlMs: 2 * 60 * 1000,
   /** A sleeping Render instance can take half a minute to answer. */
   timeoutMs: 45_000,
 };

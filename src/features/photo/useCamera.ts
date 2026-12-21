@@ -11,6 +11,19 @@ function problemOf(error: unknown): CameraProblem {
   return name === "NotAllowedError" || name === "SecurityError" ? "denied" : "unavailable";
 }
 
+type FocusCapabilities = MediaTrackCapabilities & { focusMode?: string[] };
+
+/** Best-effort continuous autofocus; unsupported browsers keep the default and never throw. */
+export async function applyContinuousFocus(track: MediaStreamTrack): Promise<void> {
+  try {
+    const capabilities = track.getCapabilities?.() as FocusCapabilities | undefined;
+    if (!capabilities?.focusMode?.includes("continuous")) return;
+    await track.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] });
+  } catch {
+    // Some browsers expose the capability and still reject the constraint.
+  }
+}
+
 type CameraOptions = {
   videoRef: RefObject<HTMLVideoElement | null>;
   active: boolean;
@@ -65,6 +78,7 @@ export function useCamera({ videoRef, active, session, onReady, onProblem }: Cam
         }
         stream = started;
         track.current = started.getVideoTracks()[0] ?? null;
+        if (track.current) await applyContinuousFocus(track.current);
         video.srcObject = started;
         await video.play().catch(() => undefined);
         if (!cancelled) callbacks.current.onReady();

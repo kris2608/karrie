@@ -19,15 +19,18 @@ export type CoverLayout = {
   offsetY: number;
 };
 
-/** Must match READER_RULES.cropWidth / cropHeight in barcodeReader. */
-const CROP_WIDTH = 0.85;
-const CROP_HEIGHT = 0.5;
+/** Generous live crop so vertical bottle barcodes stay inside the decode canvas. */
+export const SCAN_CROP = { width: 0.96, height: 0.78 };
+/** Native BarcodeDetector handles any orientation, so it gets the full frame. */
+export const NATIVE_CROP = { width: 1, height: 1 };
+
+export type CropFraction = { width: number; height: number };
 
 /** Geometry of the centre band drawn into the decode canvas. */
-export function bandGeometry(width: number, height: number, maxWidth: number): BandGeometry | null {
+export function bandGeometry(width: number, height: number, maxWidth: number, crop: CropFraction = SCAN_CROP): BandGeometry | null {
   if (!width || !height) return null;
-  const cropW = Math.round(width * CROP_WIDTH);
-  const cropH = Math.round(height * CROP_HEIGHT);
+  const cropW = Math.round(width * crop.width);
+  const cropH = Math.round(height * crop.height);
   const scale = Math.min(1, maxWidth / cropW);
   return {
     videoWidth: width,
@@ -108,6 +111,11 @@ export function padPolygon(points: BarcodePoint[], pad: number): BarcodePoint[] 
     const length = Math.hypot(dx, dy) || 1;
     return { x: point.x + (dx / length) * pad, y: point.y + (dy / length) * pad };
   });
+}
+
+/** Map points from a 90° clockwise rotated canvas back onto the original canvas. */
+export function mapPointsFromRotatedClockwise(points: BarcodePoint[], sourceHeight: number): BarcodePoint[] {
+  return points.map((point) => ({ x: point.y, y: sourceHeight - point.x }));
 }
 
 export function polygonPath(points: BarcodePoint[]): string {
