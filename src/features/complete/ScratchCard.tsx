@@ -48,7 +48,7 @@ function paintHint(ctx: CanvasRenderingContext2D, width: number, height: number)
   ctx.fillText("Kras mij!", width / 2, top + handSize + HINT_GAP + textSize / 2);
 }
 
-function paintFoil(ctx: CanvasRenderingContext2D, width: number, height: number) {
+function paintFoil(ctx: CanvasRenderingContext2D, width: number, height: number, showHint = true) {
   const foil = ctx.createLinearGradient(0, 0, width, height);
   foil.addColorStop(0, "#cfd6de");
   foil.addColorStop(0.45, "#f7f8fa");
@@ -56,7 +56,7 @@ function paintFoil(ctx: CanvasRenderingContext2D, width: number, height: number)
   ctx.globalCompositeOperation = "source-over";
   ctx.fillStyle = foil;
   ctx.fillRect(0, 0, width, height);
-  paintHint(ctx, width, height);
+  if (showHint) paintHint(ctx, width, height);
 }
 
 function scratchDot(ctx: CanvasRenderingContext2D, x: number, y: number) {
@@ -83,6 +83,7 @@ export function ScratchCard({ stickerId, onRevealed }: ScratchCardProps) {
   const drawing = useRef(false);
   const last = useRef<{ x: number; y: number } | null>(null);
   const revealedRef = useRef(false);
+  const startedRef = useRef(false);
   const [revealed, setRevealed] = useState(false);
 
   const reveal = useCallback(() => {
@@ -95,6 +96,7 @@ export function ScratchCard({ stickerId, onRevealed }: ScratchCardProps) {
 
   useEffect(() => {
     revealedRef.current = false;
+    startedRef.current = false;
     setRevealed(false);
   }, [stickerId]);
 
@@ -117,7 +119,7 @@ export function ScratchCard({ stickerId, onRevealed }: ScratchCardProps) {
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      paintFoil(ctx, width, height);
+      paintFoil(ctx, width, height, !startedRef.current);
     };
 
     fit();
@@ -152,11 +154,17 @@ export function ScratchCard({ stickerId, onRevealed }: ScratchCardProps) {
       reveal();
       return;
     }
-    event.currentTarget.setPointerCapture(event.pointerId);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
     drawing.current = true;
+    const canvas = canvasRef.current;
     const next = point(event);
-    const ctx = canvasRef.current?.getContext("2d");
-    if (!next || !ctx) return;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !next || !ctx) return;
+    if (!startedRef.current) {
+      startedRef.current = true;
+      const rect = canvas.getBoundingClientRect();
+      paintFoil(ctx, Math.max(1, Math.round(rect.width)), Math.max(1, Math.round(rect.height)), false);
+    }
     last.current = next;
     scratchDot(ctx, next.x, next.y);
     maybeReveal();
@@ -175,8 +183,8 @@ export function ScratchCard({ stickerId, onRevealed }: ScratchCardProps) {
   function onPointerUp(event: PointerEvent<HTMLCanvasElement>) {
     drawing.current = false;
     last.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture?.(event.pointerId);
     }
     maybeReveal();
   }

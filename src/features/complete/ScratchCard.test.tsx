@@ -29,6 +29,10 @@ describe("ScratchCard", () => {
     expect(screen.queryByText("Kras mij!")).toBeNull();
     expect(document.querySelector(".scratch-hint")).toBeNull();
     expect(screen.queryByText(/%/)).toBeNull();
+    fireEvent.pointerDown(screen.getByTestId("scratch-foil"), { pointerId: 1, clientX: 12, clientY: 12 });
+    expect(screen.getByTestId("scratch-card").getAttribute("data-revealed")).toBe("false");
+    expect(document.querySelector(".scratch-hint")).toBeNull();
+    expect(screen.queryByText("Kras mij!")).toBeNull();
     fireEvent.keyDown(screen.getByTestId("scratch-foil"), { key: "Enter" });
     expect(screen.getByTestId("scratch-card").getAttribute("data-revealed")).toBe("true");
     expect(playStickerSound).toHaveBeenCalledWith("beer");
