@@ -74,6 +74,12 @@ export const RecognizedProductSchema = z
     packageSize: z.string().nullable().describe("Weight or volume only if printed and readable, e.g. '350 g'."),
     category: z.enum(SHOP_SECTIONS).nullable().describe("Supermarket section in a Dutch store."),
     subcategory: z.string().nullable().describe("Lowercase Dutch product type used for matching, e.g. 'pindakaas'."),
+    visualDescription: z
+      .string()
+      .nullable()
+      .describe(
+        "How this pack looks in the photo: container type, silhouette, closure and main colours, without brand text or logos. Example: gable-top carton; glass jar with screw lid; tall narrow Dutch hagelslag carton with a pouring flap. Null when nothing useful is visible.",
+      ),
     ean: z.string().nullable().describe("Barcode digits only if the barcode numbers are fully readable. Never guess."),
     visibleNutriScore: z.enum(["A", "B", "C", "D", "E"]).nullable().describe("Nutri-Score letter only if visible."),
     visibleClaims: z.array(z.string()).describe("Short claims printed on the pack, at most five."),
@@ -108,6 +114,10 @@ export const VisualCandidateSchema = z
     packageSize: z.string().nullable().describe("Weight or volume only if printed and readable."),
     category: z.enum(SHOP_SECTIONS).nullable().describe("Supermarket section in a Dutch store."),
     subcategory: z.string().nullable().describe("Lowercase Dutch product type used for matching."),
+    visualDescription: z
+      .string()
+      .nullable()
+      .describe("Observed container type, silhouette and main colours, without brand text or logos. Null when unclear."),
     ean: z.string().nullable().describe("Barcode digits only if fully readable on this pack. Never guess."),
     inferredFields: z.array(z.enum(INFERABLE_FIELDS)).describe("Fields guessed rather than read from the pack."),
     confidence: z.enum(["high", "medium", "low"]),
@@ -184,6 +194,8 @@ Prefer a useful generic product category over an uncertain exact product identif
 
 Set catalogType only when the product is exactly that kind of product. Chocolate spread, hummus, oat drink and other products without their own catalog type get null.
 
+Describe the actual container in visualDescription: type, silhouette, closure and main colours as seen on this photo or packshot. No brand names, printed text or logos. Do not write only "cardboard box".
+
 Ignore unrelated background objects and promotional price text; prices are irrelevant for identity.
 
 Do not attempt to identify people. If a face or body is visible, set containsPeople to true on primary; a hand holding the product does not count.
@@ -254,6 +266,7 @@ export function sanitize(product: RecognizedProduct): RecognizedProduct {
     variant: clean(product.variant),
     packageSize: clean(product.packageSize),
     subcategory: clean(product.subcategory)?.toLowerCase() ?? null,
+    visualDescription: clean(product.visualDescription, MAX_LONG),
     ean,
     visibleClaims,
     visibleIngredients: clean(product.visibleIngredients, MAX_INGREDIENTS),
@@ -275,6 +288,7 @@ export function sanitizeCandidate(candidate: VisualCandidate, index: number): Vi
     variant: clean(candidate.variant),
     packageSize: clean(candidate.packageSize),
     subcategory: clean(candidate.subcategory)?.toLowerCase() ?? null,
+    visualDescription: clean(candidate.visualDescription, MAX_LONG),
     ean: sanitizeEan(candidate.ean),
     inferredFields: [...new Set(candidate.inferredFields)],
   };
@@ -396,6 +410,7 @@ export function productFromCandidate(candidate: VisualCandidate): RecognizedProd
     packageSize: candidate.packageSize,
     category: candidate.category,
     subcategory: candidate.subcategory,
+    visualDescription: candidate.visualDescription,
     ean: candidate.ean,
     visibleNutriScore: null,
     visibleClaims: [],
@@ -431,6 +446,7 @@ export function sanitizeVision(vision: RecognizeVision): {
         packageSize: product.packageSize,
         category: product.category,
         subcategory: product.subcategory,
+        visualDescription: product.visualDescription,
         ean: product.ean,
         inferredFields: product.inferredFields,
         confidence: product.confidence,

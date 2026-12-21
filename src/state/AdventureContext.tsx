@@ -6,6 +6,7 @@ import { voiceController } from "../services/voice/controller";
 import { trackStorageFailure } from "../services/analyticsHelpers";
 import { bootstrapAnalytics } from "../services/analyticsMilestones";
 import { catalogSync } from "../services/catalog/sync";
+import { repairCustomArt } from "../domain/repairCustomArt";
 import { loadPersisted, mayPersist, resetDatabaseConnection, savePersisted, type Persisted } from "../storage/db";
 import { preparePhotos } from "../storage/photos";
 import { offerQueries, offers } from "../storage/offers";
@@ -68,7 +69,7 @@ export function AdventureProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const applyHydrated = useCallback((data: Persisted) => {
-    rawDispatch({ type: "hydrate", data });
+    rawDispatch({ type: "hydrate", data: { ...data, ...repairCustomArt(data) } });
     void catalogSync.sync();
     // Load milestone acks before screens mount so ensure* catch-up cannot race bootstrap.
     void bootstrapAnalytics(data).finally(() => setPersistStatus("ready"));

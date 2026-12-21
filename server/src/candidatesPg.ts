@@ -13,8 +13,8 @@ type Rows = { rows: Record<string, unknown>[] };
 export type Queryable = { query(text: string, values?: unknown[]): Promise<Rows> };
 export type PoolLike = Queryable & { connect(): Promise<Queryable & { release(): void }> };
 
-const UPSERT = `INSERT INTO candidates (candidate_id, dedupe_key, data, updated_at) VALUES ($1, $2, $3, now())
-ON CONFLICT (candidate_id) DO UPDATE SET dedupe_key = EXCLUDED.dedupe_key, data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`;
+const UPSERT = `INSERT INTO candidates (candidate_id, dedupe_key, data, english_name, visual_description, updated_at) VALUES ($1, $2, $3, $4, $5, now())
+ON CONFLICT (candidate_id) DO UPDATE SET dedupe_key = EXCLUDED.dedupe_key, data = EXCLUDED.data, english_name = EXCLUDED.english_name, visual_description = EXCLUDED.visual_description, updated_at = EXCLUDED.updated_at`;
 
 function parse(value: unknown): Candidate | null {
   const data = typeof value === "string" ? (JSON.parse(value) as unknown) : value;
@@ -27,6 +27,8 @@ export function postgresStorage(pool: PoolLike): CandidatePersistence {
     kind: "postgres",
     async load() {
       await pool.query(CANDIDATES_TABLE_SQL);
+      await pool.query(`ALTER TABLE candidates ADD COLUMN IF NOT EXISTS english_name text`).catch(() => undefined);
+      await pool.query(`ALTER TABLE candidates ADD COLUMN IF NOT EXISTS visual_description text`).catch(() => undefined);
       const { rows } = await pool.query("SELECT data FROM candidates");
       return rows.map((row) => parse(row.data)).filter((candidate): candidate is Candidate => candidate !== null);
     },
@@ -36,7 +38,15 @@ export function postgresStorage(pool: PoolLike): CandidatePersistence {
       try {
         await client.query("BEGIN");
         for (const candidateId of removed) await client.query("DELETE FROM candidates WHERE candidate_id = $1", [candidateId]);
-        for (const candidate of changed) await client.query(UPSERT, [candidate.candidateId, dedupeKey(candidate), JSON.stringify(candidate)]);
+        for (const candidate of changed) {
+          await client.query(UPSERT, [
+            candidate.candidateId,
+            dedupeKey(candidate),
+            JSON.stringify(candidate),
+            candidate.englishName ?? null,
+            candidate.visualDescription ?? null,
+          ]);
+        }
         await client.query("COMMIT");
       } catch (error) {
         await client.query("ROLLBACK").catch(() => undefined);

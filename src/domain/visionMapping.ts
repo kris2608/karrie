@@ -109,6 +109,7 @@ export function draftFromVision(product: RecognizedProduct): VisionDraft {
         specific: product.specificProduct,
         confidence: product.confidence,
         inferred: product.inferredFields.length ? product.inferredFields : undefined,
+        visualDescription: product.visualDescription ?? undefined,
       },
       alternative: resolveAssessment(product.alternative, match?.id, ingredients),
     },

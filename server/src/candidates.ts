@@ -32,6 +32,11 @@ export type Candidate = {
   category: NormalizedProduct["category"];
   subcategory: string | null;
   closestDrawing: string | null;
+  /** English name for the illustration model, e.g. "tarragon". */
+  englishName?: string | null;
+  /** How the product looks as sold in a Dutch supermarket, without brand or logo. */
+  visualDescription?: string | null;
+  drawingFit?: "exact" | "close" | "none";
   /** Key of the generated drawing in the illustration cache; null until one exists. */
   illustration: string | null;
   brand?: string;
@@ -205,7 +210,18 @@ export function createCandidateStore(config: CandidateConfig = {}) {
 
   function nameFields(base: string, category: ProductCategory | undefined) {
     const plain = normalizeName(base);
-    return { canonicalName: plain, displayName: base, singularName: plain, pluralName: plain, childFriendlyLabel: plain, category: category ?? "pantry", subcategory: null, closestDrawing: null };
+    return {
+      canonicalName: plain,
+      displayName: base,
+      singularName: plain,
+      pluralName: plain,
+      childFriendlyLabel: plain,
+      category: category ?? "pantry",
+      subcategory: null,
+      closestDrawing: null,
+      englishName: null,
+      visualDescription: null,
+    };
   }
 
   function recordName(input: NameRecord, ip: string): Candidate | null {
@@ -284,11 +300,20 @@ export function createCandidateStore(config: CandidateConfig = {}) {
           category: product.category,
           subcategory: product.subcategory,
           closestDrawing: product.closestDrawing,
+          englishName: product.englishName,
+          visualDescription: product.visualDescription,
+          drawingFit: product.drawingFit,
           createdFrom: from,
         });
         if (!fresh) return null;
         candidate = fresh;
         byKey.set(key, candidate);
+      } else {
+        candidate.englishName = product.englishName;
+        candidate.visualDescription = product.visualDescription;
+        candidate.drawingFit = product.drawingFit;
+        candidate.closestDrawing = product.closestDrawing;
+        candidate.category = product.category;
       }
       candidate.searchKeys = [...new Set([...candidate.searchKeys, ...keys])].slice(0, 12);
       absorb(candidate, keys);
@@ -306,6 +331,19 @@ export function createCandidateStore(config: CandidateConfig = {}) {
       if (!candidate) return;
       candidate.illustration = illustration;
       persist(candidate);
+    },
+    /** Drop stale candidates so the next lookup normalizes them again. */
+    forget(candidateIds: string[]) {
+      const wanted = new Set(candidateIds);
+      const gone: Candidate[] = [];
+      for (const [key, candidate] of byKey) {
+        if (!wanted.has(candidate.candidateId)) continue;
+        byKey.delete(key);
+        removed.add(candidate.candidateId);
+        gone.push(candidate);
+      }
+      if (gone.length) persist();
+      return gone;
     },
     list(status?: ApprovalStatus): Candidate[] {
       return [...byKey.values()].filter((candidate) => !status || candidate.approvalStatus === status).sort((a, b) => b.usageCount - a.usageCount);

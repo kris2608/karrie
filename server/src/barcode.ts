@@ -10,6 +10,7 @@ import { imageRetailerName, RETAILER_RANK, type OfferRow } from "./offers/prijsp
 import { cleanProductIdentity } from "./productTitle.js";
 import { categoryOf, resolveCategory } from "./resolveCategory.js";
 import type { StoreImageLookup } from "./storeImage.js";
+import { tidyVisualDescription } from "./visualDescription.js";
 
 /**
  * A product found by its barcode. Open Food Facts data is community-edited (ODbL, photos CC BY-SA);
@@ -20,6 +21,8 @@ export type BarcodeProduct = {
   brand?: string;
   variant?: string;
   quantity?: string;
+  /** Packaging silhouette and colours, without brand or logo; used for a custom illustration. */
+  visualDescription?: string;
   /** Only from images.openfoodfacts.org. */
   imageUrl?: string;
   categories?: string[];
@@ -87,6 +90,8 @@ export const OFF_FIELDS = [
   "brands",
   "quantity",
   "image_front_url",
+  "packaging",
+  "packaging_tags",
   "categories_tags",
   "nutriscore_grade",
   "nutriments",
@@ -108,6 +113,8 @@ export type OffProduct = {
   nutriments?: Record<string, unknown>;
   ingredients_text_nl?: string;
   ingredients_text?: string;
+  packaging?: string;
+  packaging_tags?: unknown;
 };
 
 const PLACEHOLDER = /^(unknown|onbekend|inconnu|test|product|produit|n\/?a|none|null|[-?.\s]+|\d+)$/i;
@@ -156,10 +163,14 @@ export function fromOff(ean: string, raw: OffProduct): { status: "off-exact" | "
   const quantity = text(raw.quantity?.replace(/\s+[e℮]$/u, ""), 24);
   /** Only the Dutch list: the main one is often in another language. */
   const ingredients = text(raw.ingredients_text_nl, 600);
+  const packagingTags = Array.isArray(raw.packaging_tags) ? raw.packaging_tags.filter((tag): tag is string => typeof tag === "string") : [];
+  const packaging = text(raw.packaging, 80) ?? (packagingTags.length ? packagingTags.map((tag) => tag.replace(/^en:/, "").replace(/-/g, " ")).join(", ") : undefined);
+  const visualDescription = tidyVisualDescription(packaging ? `${packaging} retail pack` : null);
   const product: BarcodeProduct = {
     ...(name && { name }),
     ...(identity.brand && { brand: identity.brand }),
     ...(quantity && { quantity }),
+    ...(visualDescription && { visualDescription }),
     ...(imageUrl && { imageUrl }),
     ...(categories.length && { categories }),
     ...(/^[A-E]$/.test(grade) && { nutriScore: grade as BarcodeProduct["nutriScore"] }),
@@ -200,6 +211,7 @@ export function mergePpWithOff(
       ...(!base.per100 && fill.per100 ? { per100: fill.per100 } : {}),
       ...(!base.ingredients && fill.ingredients ? { ingredients: fill.ingredients } : {}),
       ...(!base.imageUrl && fill.imageUrl ? { imageUrl: fill.imageUrl } : {}),
+      ...(!base.visualDescription && fill.visualDescription ? { visualDescription: fill.visualDescription } : {}),
     }),
   };
   const identity = cleanProductIdentity(merged.name, merged.brand);
@@ -235,6 +247,12 @@ export const WebProductSchema = z.object({
   brand: z.string().nullable(),
   variant: z.string().nullable().describe("Flavour or variant, e.g. 'naturel' or 'light'."),
   quantity: z.string().nullable().describe("Net content as written, e.g. '350 g'."),
+  visualDescription: z
+    .string()
+    .nullable()
+    .describe(
+      "How the pack looks: container type, silhouette, closure and main colours, without brand text or logos. Example: gable-top carton; glass jar with screw lid. Null when unknown.",
+    ),
   sourceUrl: z.string().nullable().describe("The search result URL these details come from."),
 });
 type WebProduct = z.infer<typeof WebProductSchema>;
@@ -248,6 +266,7 @@ export function webSearchRequest(model: string, ean: string) {
     instructions: [
       "You identify a grocery product from its barcode. Call web_search once with the barcode in quotes.",
       "Only use a result that shows this exact barcode. Copy name, brand, variant and content as written there; never guess.",
+      "Describe the retail container in visualDescription: silhouette, closure and main colours as shown on the packshot. No brand names, printed text or logos. Never write only 'cardboard box'.",
       "If no result is clearly about this barcode, set found to false and the rest to null.",
     ].join("\n"),
     input: `Barcode (EAN): ${ean}`,
@@ -256,7 +275,7 @@ export function webSearchRequest(model: string, ean: string) {
     max_tool_calls: 1,
     include: ["web_search_call.results"],
     text: { format: { type: WEB_FORMAT.type, name: WEB_FORMAT.name, strict: true, schema: WEB_FORMAT.schema } },
-    max_output_tokens: 600,
+    max_output_tokens: 800,
   };
 }
 
@@ -416,8 +435,13 @@ export function createBarcodeLookup(config: BarcodeConfig, fetchImpl: Fetch = fe
       }
       const checked = checkWebPage(ean, bytes.toString("utf8"), product);
       if (checked) {
+        const visualDescription = tidyVisualDescription(product.visualDescription);
         const source: BarcodeSource = { kind: "web", name: new URL(page).hostname.replace(/^www\./, ""), url: page };
-        return { answer: { ean, status: "web-page", product: checked, source, at: now() }, usage, searchCalls };
+        return {
+          answer: { ean, status: "web-page", product: { ...checked, ...(visualDescription && { visualDescription }) }, source, at: now() },
+          usage,
+          searchCalls,
+        };
       }
       failures.push("web:not-on-page");
     }

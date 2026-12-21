@@ -6,6 +6,7 @@ import { errorCode, type RecognizeErrorCode } from "./recognize.js";
 import { PRODUCT_CATEGORIES } from "./offers/match.js";
 import { resolveCategory } from "./resolveCategory.js";
 import { CATALOG_TYPES } from "./schema.js";
+import { tidyEnglishName, tidyVisualDescription } from "./visualDescription.js";
 
 export const DEPARTMENTS = PRODUCT_CATEGORIES;
 
@@ -20,16 +21,27 @@ export const NormalizedSchema = z.strictObject({
   singularName: Name,
   pluralName: Name,
   childFriendlyLabel: Name.describe("A word a five-year-old knows for it, e.g. 'nootjes'; may equal displayName."),
+  englishName: z.string().describe("Short English name a picture model understands, e.g. 'tarragon' for dragon, 'spring onions' for bosui, 'chocolate milk' for chocolademelk."),
+  visualDescription: z
+    .string()
+    .describe(
+      "How this product looks as sold in a Dutch supermarket: exact retail container silhouette, closure and main colours. Examples: hagelslag is a tall, narrow upright Dutch cardboard retail carton with a small pouring flap at the top; a jar is a glass jar with screw lid; milk and chocolademelk are a gable-top carton. Never a generic phrase such as 'cardboard box' without the retail shape. No brand names, text or logos.",
+    ),
   category: z
     .enum(DEPARTMENTS)
     .describe(
-      "produce: groente en fruit; meals: maaltijden en salades; meat: vlees, vis en vega; deli: kaas en vleeswaren; bakery: brood; breakfast: ontbijt en broodbeleg; dairy: zuivel; pantry: houdbaar; snacks: snacks en snoep; household: huishouden; care: verzorging; drinks: dranken; frozen: diepvries.",
+      "Dutch supermarket placement. produce: groente en fruit, including verse kruiden such as dragon and bosui; meals: maaltijden en salades; meat: vlees, vis en vega; deli: kaas en vleeswaren; bakery: brood; breakfast: ontbijt en broodbeleg; dairy: zuivel, including verse melk and chocolademelk from the chilled cabinet; pantry: houdbaar, including houdbare melk and other shelf-stable cartons; snacks: snacks en snoep; household: huishouden; care: verzorging; drinks: dranken, never chocolademelk; frozen: diepvries.",
     ),
   subcategory: z.string().nullable().describe("A short Dutch shelf name such as 'noten', 'specerijen' or 'gedroogd fruit', or null."),
   isGeneric: z.boolean().describe("False when the name is a brand or a branded product."),
+  drawingFit: z
+    .enum(["exact", "close", "none"])
+    .describe("exact: the catalog drawing is this same product. close: merely similar, not the same. none: nothing in the catalog looks like it."),
   closestDrawing: z
     .enum([...CATALOG_TYPES, "none"] as const)
-    .describe("The Karrie catalog drawing that looks most like it, so a child recognises it on the shelf, or 'none' when nothing comes close."),
+    .describe(
+      "A Karrie catalog drawing only when drawingFit is exact. Use 'none' when drawingFit is close or none. Never pick a lookalike: bosui and dragon are not sla or ui; chocolademelk is not sinaasappelsap.",
+    ),
   confidence: z.enum(["high", "medium", "low"]),
 });
 export type RawNormalized = z.infer<typeof NormalizedSchema>;
@@ -41,9 +53,12 @@ export type NormalizedProduct = {
   singularName: string;
   pluralName: string;
   childFriendlyLabel: string;
+  englishName: string;
+  visualDescription: string;
   category: (typeof DEPARTMENTS)[number];
   subcategory: string | null;
   closestDrawing: string | null;
+  drawingFit: "exact" | "close" | "none";
   confidence: "high" | "medium";
 };
 
@@ -66,7 +81,18 @@ const INSTRUCTIONS = [
   "Een ouder typte één product dat niet in de vaste lijst staat. Geef de algemene productsoort, nooit een merk of een specifieke verpakking.",
   "Corrigeer alleen spelling en enkelvoud of meervoud; maak er geen ander product van. Geen hoeveelheden, gewichten, voedingswaarden of streepjescodes.",
   "Is het geen enkel product (een zin, een maaltijd, een lijst, een merknaam of onzin), zet dan isProduct op false en kies de reden.",
+  "Plaats het zoals in een Nederlandse supermarkt: verse kruiden zoals dragon en bosui bij groente en fruit; chocolademelk bij zuivel in de koeling; houdbare melk en andere houdbare pakken bij houdbaar, niet in de koeling.",
+  "drawingFit is exact alleen als de catalogustekening hetzelfde product is. Bij close of none: closestDrawing = none, zodat het product een eigen tekening krijgt. bosui en dragon zijn nooit sla of ui; chocolademelk is nooit sinaasappelsap.",
+  "englishName is de gewone Engelse naam (dragon → tarragon, bosui → spring onions, chocolademelk → chocolate milk).",
+  "visualDescription beschrijft hoe het product in een Nederlandse supermarkt wordt verkocht: silhouet van de verpakking, sluiting en hoofdkleuren. Geen merknamen, tekst of logo's. Verboden: alleen 'cardboard box' zonder de echte winkelvorm.",
 ].join("\n");
+
+const FORBIDDEN_DRAWING: Record<string, readonly string[]> = {
+  bosui: ["sla", "ui"],
+  dragon: ["sla", "ui"],
+  chocolademelk: ["sinaasappelsap"],
+  chocomelk: ["sinaasappelsap"],
+};
 
 export function normalizeRequest(config: NormalizeConfig, name: string) {
   return {
@@ -91,6 +117,15 @@ function usageOf(response: RawResponse): Usage | undefined {
 
 const tidy = (value: string) => value.replace(/\s+/g, " ").trim();
 
+function allowedDrawing(raw: RawNormalized, typed: string): string | null {
+  if (raw.drawingFit !== "exact" || raw.closestDrawing === "none") return null;
+  const keys = [typed, raw.canonicalName, raw.displayName, raw.singularName, raw.pluralName].map(singularKey);
+  for (const key of keys) {
+    if (FORBIDDEN_DRAWING[key]?.includes(raw.closestDrawing)) return null;
+  }
+  return raw.closestDrawing;
+}
+
 /**
  * The model's answer, checked again: it must still be one generic product, every name must pass the same guard as
  * the app, and it must stay the product the parent typed (same word in singular or plural, or one small spelling fix).
@@ -107,16 +142,24 @@ export function guardNormalized(raw: RawNormalized, typed: string): NormalizedPr
   const subcategory = raw.subcategory ? tidy(raw.subcategory).slice(0, 30) : null;
   const displayName = plainName(raw.displayName)!;
   const heuristic = resolveCategory({ name: displayName }) ?? resolveCategory({ name: typed });
-  const category = raw.category === "pantry" && heuristic && heuristic !== "pantry" ? heuristic : raw.category;
+  const category = heuristic ?? raw.category;
+  const closestDrawing = allowedDrawing(raw, typed);
+  const englishName = tidyEnglishName(raw.englishName) ?? normalizeName(raw.canonicalName);
+  const visualDescription =
+    tidyVisualDescription(raw.visualDescription) ??
+    `${displayName} as sold in a Dutch supermarket, plain unlabeled retail pack or loose product`;
   return {
     canonicalName: normalizeName(raw.canonicalName),
     displayName,
     singularName: normalizeName(raw.singularName),
     pluralName: normalizeName(raw.pluralName),
     childFriendlyLabel: plainName(label) ? normalizeName(label) : normalizeName(raw.displayName),
+    englishName,
+    visualDescription,
     category,
     subcategory: subcategory && plainName(subcategory) ? subcategory.toLowerCase() : null,
-    closestDrawing: raw.closestDrawing === "none" ? null : raw.closestDrawing,
+    closestDrawing,
+    drawingFit: closestDrawing ? "exact" : raw.drawingFit === "exact" ? "none" : raw.drawingFit,
     confidence: raw.confidence,
   };
 }

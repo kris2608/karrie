@@ -7,6 +7,7 @@ export type BarcodeProduct = {
   brand?: string;
   variant?: string;
   quantity?: string;
+  visualDescription?: string;
   imageUrl?: string;
   categories?: string[];
   nutriScore?: "A" | "B" | "C" | "D" | "E";
@@ -108,6 +109,7 @@ function product(value: unknown): BarcodeProduct {
     brand: text(raw.brand, 40),
     variant: text(raw.variant, 40),
     quantity: text(raw.quantity, 24),
+    visualDescription: text(raw.visualDescription, 220),
     imageUrl: https(raw.imageUrl, "images.openfoodfacts.org"),
     categories: categories.length ? categories : undefined,
     nutriScore: grade,

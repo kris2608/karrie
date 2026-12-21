@@ -889,7 +889,8 @@ export function reducer(state: AppState, action: Action): AppState {
         if (item.enrichment?.status !== "pending") return item;
         if (action.result) {
           const next = enriched(item, action.result);
-          return action.illustrations && !next.illustrationId ? { ...next, illustration: "pending" } : next;
+          const wantsDrawing = action.illustrations && !next.illustrationId && !action.result.drawing;
+          return wantsDrawing ? { ...next, illustration: "pending" } : next;
         }
         const tries = item.enrichment.tries + 1;
         return { ...item, enrichment: { status: action.final || tries >= ENRICH_TRIES ? "failed" : "pending", tries, at: Date.now() } };

@@ -15,7 +15,20 @@ import { ProductArt } from "./ProductArt";
 
 type ArtItem = Pick<
   PackInfo,
-  "ean" | "kind" | "imageUrl" | "imageKind" | "imageSource" | "photoId" | "imageChoice" | "brand" | "packageSize" | "source" | "recognition" | "illustrationId" | "namePhoto"
+  | "ean"
+  | "kind"
+  | "imageUrl"
+  | "imageKind"
+  | "imageSource"
+  | "photoId"
+  | "imageChoice"
+  | "brand"
+  | "packageSize"
+  | "source"
+  | "recognition"
+  | "illustrationId"
+  | "illustration"
+  | "namePhoto"
 > & {
   icon: string;
   name: string;
@@ -119,21 +132,26 @@ export function useArt(item: ArtItem): { pick: ArtPick | null; drawing: string |
   return { pick, drawing, store: pick?.source === "prijsprofeet" ? store : null, name: pick?.source === "name" ? named : null };
 }
 
-function FallbackTile({ category, className }: { category: CategoryId; className?: string }) {
+function FallbackTile({ category, className, pending }: { category: CategoryId; className?: string; pending?: boolean }) {
   return (
-    <span className={className ? `product-art fallback-tile ${className}` : "product-art fallback-tile"} data-source="tile" style={{ ["--tile" as string]: CATEGORY_TINT[category] }}>
+    <span
+      className={className ? `product-art fallback-tile ${className}${pending ? " drawing-pending" : ""}` : `product-art fallback-tile${pending ? " drawing-pending" : ""}`}
+      data-source={pending ? "pending" : "tile"}
+      style={{ ["--tile" as string]: CATEGORY_TINT[category] }}
+    >
       <span className="fallback-emoji" aria-hidden="true">
         {CATEGORY_EMOJI[category]}
       </span>
-      <span className="fallback-word">{categoryLabelShort(category)}</span>
+      <span className="fallback-word">{pending ? "Tekening…" : categoryLabelShort(category)}</span>
     </span>
   );
 }
 
 export function ItemArt({ item, className }: { item: ArtItem; className?: string }) {
   const { pick, drawing } = useArt(item);
+  const pending = !pick && !drawing && item.illustration === "pending";
   const tile = !pick && !drawing && wantsTile(item);
-  const shown = pick ? "photo" : drawing ? "drawing" : tile ? "tile" : "stock_drawing";
+  const shown = pick ? "photo" : drawing ? "drawing" : pending ? "pending" : tile ? "tile" : "stock_drawing";
   const key = item.productId ?? item.icon;
   useEffect(() => {
     trackEvent({ name: "product_image_shown", data: { kind: shown } }, `image-shown:${shown}:${key}`);
@@ -153,6 +171,6 @@ export function ItemArt({ item, className }: { item: ArtItem; className?: string
       </span>
     );
   }
-  if (tile && item.category) return <FallbackTile category={item.category} className={className} />;
+  if ((tile || pending) && item.category) return <FallbackTile category={item.category} className={className} pending={pending} />;
   return <ProductArt id={item.icon} className={className} />;
 }

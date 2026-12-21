@@ -62,7 +62,7 @@ export type NameImageDeps = {
 };
 
 export type IllustrationDeps = {
-  illustrator: Pick<Illustrator, "draw" | "cached" | "stats" | "imageUsd" | "model">;
+  illustrator: Pick<Illustrator, "draw" | "lookup" | "stats" | "imageUsd" | "model" | "styleVersion">;
   /** Per-IP limits and the daily budget for generated pictures, separate from recognition. */
   limits: Limits;
 };
@@ -71,7 +71,7 @@ export type ProductDeps = {
   normalize: (name: string) => Promise<NormalizeResult>;
   candidates: CandidateStore;
   limits: Limits;
-  /** Only present when ILLUSTRATIONS_ENABLED is on; the route answers 404 otherwise. */
+  /** Only present when illustrations are on; the route answers 404 otherwise. */
   illustrations?: IllustrationDeps;
   /** Bearer token for the review routes; without one they do not exist. */
   adminToken?: string;
@@ -165,8 +165,20 @@ const CATALOG_CHANGES = "/api/catalog/changes";
 
 /** What the app gets back for a typed-in product; the same for a fresh answer and a known candidate. */
 function productOf(candidate: Candidate) {
-  const { canonicalName, displayName, singularName, pluralName, childFriendlyLabel, category, subcategory, closestDrawing } = candidate;
-  return { canonicalName, displayName, singularName, pluralName, childFriendlyLabel, category, subcategory, closestDrawing };
+  const { canonicalName, displayName, singularName, pluralName, childFriendlyLabel, category, subcategory, closestDrawing, englishName, visualDescription } =
+    candidate;
+  return {
+    canonicalName,
+    displayName,
+    singularName,
+    pluralName,
+    childFriendlyLabel,
+    category,
+    subcategory,
+    closestDrawing,
+    ...(englishName && { englishName }),
+    ...(visualDescription && { visualDescription }),
+  };
 }
 
 function sameToken(given: string, expected: string): boolean {
@@ -422,6 +434,7 @@ export function createHandler(deps: AppDeps) {
     if (url.pathname === CATALOG_CHANGES && req.method === "GET") return catalogChanges();
     if (url.pathname === ADMIN || url.pathname.startsWith(`${ADMIN}/`)) return admin();
     if (url.pathname === ADMIN_CATALOG || url.pathname.startsWith(`${ADMIN_CATALOG}/`)) return adminCatalog();
+    if (url.pathname === "/api/products/illustration" && req.method === "GET") return serveIllustration();
     if (url.pathname === "/api/products/illustration" && !deps.products?.illustrations) return send(404, { status: "error", code: "not-found" });
     if (!ROUTES.includes(url.pathname)) return send(404, { status: "error", code: "not-found" });
     if (req.method !== "POST") return send(405, { status: "error", code: "method" });
@@ -742,6 +755,33 @@ export function createHandler(deps: AppDeps) {
       return send(200, { status: "ok", product: candidate ? productOf(candidate) : result.product, illustrations: illustrations && Boolean(candidate) });
     }
 
+    function illustrationCacheHeaders(etag: string, versioned: boolean) {
+      res.setHeader("Cache-Control", versioned ? "public, max-age=31536000, immutable" : "public, max-age=86400");
+      res.setHeader("ETag", etag);
+    }
+
+    /** Public GET of a stored icon, so browsers and the app can cache it. Generation stays on POST. */
+    async function serveIllustration() {
+      const products = deps.products;
+      if (!products?.illustrations) return send(404, { status: "error", code: "not-found" });
+      const name = parseName(url.searchParams.get("name") ?? url.searchParams.get("key") ?? "")?.base;
+      const candidate = name ? products.candidates.find(name) : null;
+      if (!candidate || candidate.approvalStatus === "rejected") return send(404, { status: "error", code: "unknown" });
+      const hit = await products.illustrations.illustrator.lookup(candidate);
+      if (!hit) return send(404, { status: "error", code: "unknown" });
+      const versioned = url.searchParams.get("v") === products.illustrations.illustrator.styleVersion;
+      illustrationCacheHeaders(hit.etag, versioned);
+      if (req.headers["if-none-match"] === hit.etag) {
+        res.writeHead(304);
+        res.end();
+        deps.log({ ...entry, status: 304, ms: now() - started });
+        return;
+      }
+      res.writeHead(200, { "Content-Type": hit.contentType });
+      res.end(hit.bytes);
+      deps.log({ ...entry, status: 200, ms: now() - started, cached: true });
+    }
+
     /** Draws only a known candidate, never a free prompt; one picture per candidate, shared by every device. */
     async function illustrate(body: unknown) {
       const products = deps.products!;
@@ -752,11 +792,13 @@ export function createHandler(deps: AppDeps) {
       const name = parseName(request.data.name)?.base;
       const candidate = name ? products.candidates.find(name) : null;
       if (!candidate || candidate.approvalStatus === "rejected") return send(404, { status: "error", code: "unknown" });
-      const hit = drawing.illustrator.cached(candidate);
+      if (candidate.closestDrawing) return send(404, { status: "error", code: "unknown" });
+      const hit = await drawing.illustrator.lookup(candidate);
       if (hit) {
         entry.cached = true;
         count(illustrationOutcomes, "cached");
-        return send(200, { status: "ok", image: hit });
+        illustrationCacheHeaders(hit.etag, false);
+        return send(200, { status: "ok", image: hit.dataUrl, contentType: hit.contentType, key: hit.productKey });
       }
       const denial = await reserve(drawing.limits, payer);
       if (denial) return deny(denial);
@@ -767,8 +809,9 @@ export function createHandler(deps: AppDeps) {
       Object.assign(entry, { imageMs: now() - callStarted, code: result.ok ? undefined : result.code });
       count(illustrationOutcomes, result.ok ? (result.cached ? "cached" : "generated") : `error-${result.code}`);
       if (!result.ok) return send(STATUS_BY_CODE[result.code] ?? 502, { status: "error", code: result.code });
-      products.candidates.setIllustration(candidate.candidateId, `memory:${candidate.candidateId}`);
-      return send(200, { status: "ok", image: result.image });
+      products.candidates.setIllustration(candidate.candidateId, `pg:${result.image.productKey}`);
+      illustrationCacheHeaders(result.image.etag, false);
+      return send(200, { status: "ok", image: result.image.dataUrl, contentType: result.image.contentType, key: result.image.productKey });
     }
 
     /** Manual review: list candidates and approve or reject them. Without a configured token these routes do not exist. */

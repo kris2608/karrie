@@ -138,7 +138,7 @@ Het productvenster heeft **Toevoegen en verder scannen** (de camera komt meteen 
 **Opbouw**
 
 - `server/` is een kleine Node-server (`karrie-api`) met de routes `POST /api/products/recognize-photo`, `POST /api/products/barcode` en `POST /api/images/discover`. `GET /api/health` antwoordt alleen `{ "status": "ok" }` (dat is wat de Render-healthcheck nodig heeft). Tellers, modelnaam, budgetten en caches staan op `GET /api/admin/health` met `Authorization: Bearer $CANDIDATES_ADMIN_TOKEN`. Zonder dat token is die route `404`. Onder `sharedLists` staat daar `enabled`: `false` zolang er geen Postgres is (de server gebruikt dan een stub en delen antwoordt `503`), en `true` zodra `CANDIDATES_DATABASE_URL` een echte store opent.
-- Herkennen roept de OpenAI Responses API aan met model `gpt-5.4-mini`, een strikt JSON-schema (`server/src/schema.ts`) en `store: false`. Geen web search, geen beeldgeneratie.
+- Herkennen roept de OpenAI Responses API aan met model `gpt-6.1-terra`, een strikt JSON-schema (`server/src/schema.ts`) en `store: false`. Geen web search, geen beeldgeneratie.
 - De OpenAI-sleutel staat alleen in de omgeving van de server. De app kent hem niet; `VITE_API_ORIGIN` is alleen het openbare adres van de server.
 - Lokaal: zet de sleutel in `server/.env` (kopie van `server/.env.example`, staat in `.gitignore`). Start `npm run build --prefix server` en `npm start --prefix server` (poort 8787). `npm run dev` en `npm run preview` sturen `/api` daarheen door.
 
@@ -149,7 +149,9 @@ Het productvenster heeft **Toevoegen en verder scannen** (de camera komt meteen 
 | `OPENAI_API_KEY` | (geheim) | Alleen in het Render-dashboard invullen |
 | `APP_TOKEN_SECRET` | (geheim, leeg = nieuw per boot) | **Zet dit op `karrie-api`.** Lange willekeurige string. Daarmee ondertekent de server kortlevende app-tokens (6 uur). Zonder vaste waarde werkt de app nog, maar elk token vervalt zodra de gratis instance in slaap valt. Staat in `render.yaml` als `sync: false`. |
 | `APP_TOKEN_REQUIRED` | aan | Alleen `false` zetten als een noodoplossing: dan tellen betaalde routes weer alleen de Origin. |
-| `OPENAI_VISION_MODEL` | `gpt-5.4-mini` | Model voor herkennen |
+| `OPENAI_VISION_MODEL` | `gpt-6.1-terra` | Model voor herkennen |
+| `OPENAI_PRODUCT_MODEL` | `gpt-6.1-terra` | Model voor het ordenen van een getypt product |
+| `OPENAI_IMAGE_MODEL` | `gpt-image-2.6-flare` | Model voor eigen producttekeningen |
 | `OPENAI_IMAGE_DETAIL` | `auto` | `low`, `high` of `auto` |
 | `OPENAI_REASONING_EFFORT` | `low` | `none`, `low`, `medium`, `high` |
 | `OPENAI_MAX_OUTPUT_TOKENS` | `1800` | Maximum uitvoertokens voor foto herkennen. De code gebruikt 1800 als de variabele ontbreekt; `server/.env.example` zet dezelfde waarde. |
@@ -351,7 +353,7 @@ Staat een gewoon product niet in de catalogus (walnoten, komijn, rozijnen), dan 
 - **Bewaren.** Er zijn drie standen; `/api/health` toont onder `products.candidates.storage` welke er echt draait:
   - **Geheugen** (standaard, zo staat het nu op Render): weg na een herstart of slaapstand.
   - **Bestand** met `CANDIDATES_FILE=/var/data/candidates.json` (atomair geschreven). Op het gratis Render-plan is er geen blijvende schijf; daarvoor zijn een betaalde instance (Starter, $7 per maand) en een Persistent Disk ($0,25 per GB per maand) nodig.
-  - **Postgres** met `CANDIDATES_DATABASE_URL` (heeft voorrang op het bestand). De server draait bij het starten de migraties in `server/migrations/` via `schema_migrations`: `001_candidates.sql`, `002_catalog.sql`, `003_pack_evidence.sql`, `004_private_label.sql`, `005_pack_retailer.sql`, `006_shared_lists.sql`, `007_healthier_assessments.sql`, `008_strip_brand_from_product_names.sql`, `009_voice_cache.sql`, `010_usage_state.sql` (dagbudgetten en per-IP/per-install tellers). Daarna leest hij alle kandidaten voor hij luistert en schrijft alleen gewijzigde rijen. Is de database niet bereikbaar, dan draait hij in het geheugen en toont `/api/health` `storage: "memory"` met `loadError`. Zonder database is `sharedLists.enabled` `false`. Een mislukte schrijfactie wordt bij de volgende wijziging opnieuw geprobeerd.
+  - **Postgres** met `CANDIDATES_DATABASE_URL` (heeft voorrang op het bestand). De server draait bij het starten de migraties in `server/migrations/` via `schema_migrations`: `001_candidates.sql`, `002_catalog.sql`, `003_pack_evidence.sql`, `004_private_label.sql`, `005_pack_retailer.sql`, `006_shared_lists.sql`, `007_healthier_assessments.sql`, `008_strip_brand_from_product_names.sql`, `009_voice_cache.sql`, `010_usage_state.sql` (dagbudgetten en per-IP/per-install tellers), `011_product_illustrations.sql` (bewaarde producttekeningen en beschrijvingen). Daarna leest hij alle kandidaten voor hij luistert en schrijft alleen gewijzigde rijen. Is de database niet bereikbaar, dan draait hij in het geheugen en toont `/api/health` `storage: "memory"` met `loadError`. Zonder database is `sharedLists.enabled` `false`. Een mislukte schrijfactie wordt bij de volgende wijziging opnieuw geprobeerd.
 - **Postgres kiezen** (er is **niets aangemaakt**; dat is jouw keuze):
   - **Neon**, gratis plan: geen einddatum, ongeveer 0,5 GB opslag, genoeg voor vele duizenden kandidaten. Maak op neon.tech een project in regio Frankfurt, kopieer de connection string (met `?sslmode=require`) en zet die op `karrie-api` als `CANDIDATES_DATABASE_URL` (geheim; staat al in `render.yaml` met `sync: false`).
   - **Render Postgres**: het gratis plan verloopt na 30 dagen (daarna worden de gegevens verwijderd); betaalde plannen kosten per maand, kijk voor de actuele prijs op render.com/pricing. Gebruik dan de *Internal Database URL*.
@@ -383,7 +385,7 @@ curl -s -X POST -H "Authorization: Bearer $CANDIDATES_ADMIN_TOKEN" \
   "https://karrie-api.onrender.com/api/admin/catalog/<productId>"
 ```
 
-**Tekening (uit, kost geld per tekening).** Een nieuw product krijgt de catalogustekening die er het meest op lijkt (anders het doosje van de afdeling). Met `ILLUSTRATIONS_ENABLED=true` maakt de server ook een eigen tekening in Karrie-stijl (`POST /api/products/illustration`): `gpt-image-1`, 1024×1024, kwaliteit `low`, transparante achtergrond, WebP, met een vaste stijlopdracht (platte tekening, dikke ronde lijnen, geen tekst, merk, mensen of foto-realisme). Alleen voor een bekende kandidaat, nooit met vrije tekst; één tekening per kandidaat, daarna uit het geheugen van de server voor iedereen gratis. De app verkleint hem tot 256×256 en bewaart hem op het toestel. Tot hij er is, staat de catalogustekening er; een foto van de ouder wint altijd. Zonder de vlag antwoordt de route `404` en vraagt de app niets.
+**Tekening (aan zodra `OPENAI_API_KEY` gezet is).** Een nieuw product krijgt een catalogustekening alleen als `drawingFit` `exact` is. Anders maakt de server een eigen tekening in Karrie-stijl (`POST /api/products/illustration`, `GET /api/products/illustration?name=`): `gpt-image-2.6-flare`, 1024×1024, kwaliteit `low`, transparante achtergrond, daarna 384×384 WebP in Postgres. Alleen voor een bekende kandidaat, nooit met vrije tekst; één tekening per product, daarna uit Postgres en het geheugen van de server. De app verkleint hem tot 256×256 en bewaart hem op het toestel. Tot hij er is, staat een vriendelijke tegel. Zet `ILLUSTRATIONS_ENABLED=false` of `0` om tekeningen uit te zetten.
 
 - **Kosten.** Volgens de prijslijst van OpenAI kost `gpt-image-1` op `low` bij 1024×1024 ongeveer **$0,011 per tekening** (`medium` $0,042, `high` $0,167; niet gebruikt). Er is geen gratis tegoed. 100 nieuwe producten kosten dus ongeveer $1,10. Tekeningen hebben een eigen dagbudget: `ILLUSTRATION_DAILY_BUDGET_USD` (standaard $1, ongeveer 90 tekeningen per dag), per IP 5 per uur en 10 per dag (`ILLUSTRATION_LIMIT_PER_IP_HOUR`, `ILLUSTRATION_LIMIT_PER_IP_DAY`), 100 per dag in totaal (`ILLUSTRATION_LIMIT_DAILY_REQUESTS`) en in de app 8 per toestel per dag. `PRICE_ILLUSTRATION` (standaard 0,011) is wat de server per tekening telt; `ILLUSTRATION_MODEL` kiest een ander model (bijvoorbeeld `gpt-image-1-mini`, goedkoper; zet dan ook `PRICE_ILLUSTRATION`). Voor `gpt-image-1` moet de OpenAI-organisatie geverifieerd zijn (platform.openai.com → Settings → Organization → Verify).
 - **Aanzetten.** Zet op `karrie-api` `ILLUSTRATIONS_ENABLED=true` en controleer een maandlimiet bij OpenAI. Het geheugen met tekeningen is weg na een herstart; de tekeningen op de toestellen blijven.
@@ -402,8 +404,8 @@ curl -s -X POST -H "Authorization: Bearer $CANDIDATES_ADMIN_TOKEN" \
 | `CATALOG_REFRESH_DAYS` | 90 | Na zoveel dagen wordt een bewaard barcode-record op de achtergrond ververst |
 | `CATALOG_PRIORITY_COUNT` | 5 | Aanvraag-telling vanaf waar een kandidaat `priority` krijgt |
 | `CATALOG_IMAGE_HEALTH` | aan | `off` zet de periodieke HEAD-check van afbeeldingslinks uit |
-| `ILLUSTRATIONS_ENABLED` | uit | `true` zet eigen tekeningen aan (kost geld) |
-| `ILLUSTRATION_MODEL`, `PRICE_ILLUSTRATION` | `gpt-image-1`, 0,011 | Model en prijs per tekening |
+| `ILLUSTRATIONS_ENABLED` | aan bij een API-sleutel | `false` of `0` zet eigen tekeningen uit |
+| `OPENAI_IMAGE_MODEL`, `PRICE_ILLUSTRATION` | `gpt-image-2.6-flare`, 0,026 | Model en prijs per tekening |
 | `ILLUSTRATION_DAILY_BUDGET_USD` | 1 | Dagbudget voor tekeningen |
 
 **Privacy.** Naar de server gaat alleen de getypte productnaam en waar hij vandaan komt (`search`). Geen lijst, geen lijstnaam, geen foto, geen gegevens over het kind. De server logt de naam niet, alleen de uitkomst. Kandidaten bevatten geen IP-adressen, toestel-id's, lijstjes of namen van mensen.
