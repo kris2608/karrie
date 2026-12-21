@@ -58,7 +58,11 @@ const POSITIVE = [
 ] as const;
 
 /** Kept so older clients that still ask for this line do not get a 422. */
-const LEGACY_STATIC = ["Dat is hem!"] as const;
+const LEGACY_STATIC = [
+  "Dat is hem!",
+  "Kijk, je hebt een nieuwe sticker verdiend!",
+  "Er is een nieuwe sticker voor jouw stickerboek!",
+] as const;
 
 const INCORRECT = [
   "Oeps, die zoeken we nog niet.",
@@ -84,8 +88,8 @@ const COMPLETE = [
 ] as const;
 
 const STICKER = [
-  "Kijk, je hebt een nieuwe sticker verdiend!",
-  "Er is een nieuwe sticker voor jouw stickerboek!",
+  "Kijk, je hebt een nieuw vriendje verdiend!",
+  "Er is een nieuw vriendje voor jouw verzameling!",
 ] as const;
 
 const MISSION = [

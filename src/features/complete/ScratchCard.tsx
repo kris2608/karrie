@@ -2,7 +2,7 @@ import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { StickerBadge } from "../../components/StickerBadge";
 import { foilClearedRatio, SCRATCH_BRUSH_RADIUS, shouldRevealFoil } from "../../domain/scratch";
-import { stickerLabel, type StickerId } from "../../domain/stickers";
+import type { StickerId } from "../../domain/stickers";
 import { playStickerSound, unlockAudio } from "../../feedback/sound";
 
 type ScratchCardProps = {
@@ -169,7 +169,7 @@ export function ScratchCard({ stickerId, onRevealed }: ScratchCardProps) {
           data-testid="scratch-foil"
           role="button"
           tabIndex={0}
-          aria-label={`Kras de sticker ${stickerLabel(stickerId)} vrij`}
+          aria-label="Kras je nieuwe vriendje vrij"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -179,7 +179,7 @@ export function ScratchCard({ stickerId, onRevealed }: ScratchCardProps) {
       )}
       {!revealed && (
         <button type="button" className="sr-only" data-testid="scratch-reveal" onClick={() => { unlockAudio(); reveal(); }}>
-          Onthul de sticker
+          Onthul het vriendje
         </button>
       )}
     </div>

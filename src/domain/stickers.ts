@@ -1,22 +1,22 @@
 export const STICKERS = [
-  { id: "pinguin", label: "Diepvries-pinguïn", group: "supermarket" },
-  { id: "beer", label: "Bakker-beer", group: "supermarket" },
-  { id: "vos", label: "Fruit-vos", group: "supermarket" },
-  { id: "aap", label: "Bananen-aap", group: "supermarket" },
-  { id: "muis", label: "Kaas-muis", group: "supermarket" },
-  { id: "kat", label: "Melk-kat", group: "supermarket" },
-  { id: "konijn", label: "Wortel-konijn", group: "supermarket" },
-  { id: "bij", label: "Honing-bij", group: "supermarket" },
-  { id: "hond", label: "Koekjes-hond", group: "supermarket" },
-  { id: "kikker", label: "Pizza-kikker", group: "supermarket" },
-  { id: "egel", label: "Pasta-egel", group: "supermarket" },
-  { id: "varken", label: "Aardbeien-varken", group: "supermarket" },
-  { id: "panda", label: "Pannenkoek-panda", group: "supermarket" },
-  { id: "uil", label: "Bessen-uil", group: "supermarket" },
-  { id: "dino", label: "Broccoli-dino", group: "supermarket" },
-  { id: "olifant", label: "Yoghurt-olifant", group: "supermarket" },
-  { id: "luiaard", label: "Koffie-luiaard", group: "supermarket" },
-  { id: "schildpad", label: "Soep-schildpad", group: "supermarket" },
+  { id: "pinguin", label: "Pip Pinguïn", group: "supermarket" },
+  { id: "beer", label: "Bram Bakkerbeer", group: "supermarket" },
+  { id: "vos", label: "Fien Fruitvos", group: "supermarket" },
+  { id: "aap", label: "Bobo Bananenaap", group: "supermarket" },
+  { id: "muis", label: "Miep Kaasmuis", group: "supermarket" },
+  { id: "kat", label: "Mies Melkkat", group: "supermarket" },
+  { id: "konijn", label: "Kees Wortelkonijn", group: "supermarket" },
+  { id: "bij", label: "Bibi Honingbij", group: "supermarket" },
+  { id: "hond", label: "Bello Koekjeshond", group: "supermarket" },
+  { id: "kikker", label: "Kwak Pizzakikker", group: "supermarket" },
+  { id: "egel", label: "Prik Pasta-egel", group: "supermarket" },
+  { id: "varken", label: "Knor Aardbeivarken", group: "supermarket" },
+  { id: "panda", label: "Pim Pannenkoek", group: "supermarket" },
+  { id: "uil", label: "Oehoe Bessen-uil", group: "supermarket" },
+  { id: "dino", label: "Rex Broccolidino", group: "supermarket" },
+  { id: "olifant", label: "Ollie Olifant", group: "supermarket" },
+  { id: "luiaard", label: "Luuk Luiaard", group: "supermarket" },
+  { id: "schildpad", label: "Sam Soepschildpad", group: "supermarket" },
   { id: "karrie-kroon", label: "Koning Karrie", group: "karrie" },
   { id: "karrie-zonnebril", label: "Coole Karrie", group: "karrie" },
   { id: "karrie-koksmuts", label: "Chef Karrie", group: "karrie" },
@@ -61,7 +61,7 @@ export function resolveStickerId(id: string | undefined, earned: readonly string
 }
 
 export function stickerLabel(id: string): string {
-  return STICKERS.find((sticker) => sticker.id === id)?.label ?? "Sticker";
+  return STICKERS.find((sticker) => sticker.id === id)?.label ?? "Vriendje";
 }
 
 export function stickerStaticSrc(id: string): string {
@@ -76,7 +76,7 @@ export function stickerAudioSrc(id: string): string {
   return `/stickers/audio/${id}.mp3`;
 }
 
-/** The home preview: how many different stickers there are, the newest few first, and how many more are in the book. */
+/** The home preview: how many different vriendjes there are, the newest few first, and how many more are in the collection. */
 export function stickerPreview(earned: string[], max = 5) {
   const unique = knownStickers(earned);
   return { count: unique.length, shown: unique.slice(-max).reverse(), more: Math.max(0, unique.length - max) };

@@ -55,20 +55,31 @@ describe("CompleteScreen", () => {
     expect(screen.getByText("Home")).toBeTruthy();
   });
 
-  it("hides the new sticker behind a scratch card and never shows a percentage", () => {
+  it("keeps a compact hero so the scratch card is the centerpiece", () => {
+    renderScreen();
+    expect(screen.getByTestId("complete-hero")).toBeTruthy();
+    expect(document.querySelector(".chest-wrap")).toBeNull();
+    expect(document.querySelector(".complete-stage")).toBeNull();
+    expect(screen.getByTestId("scratch-card")).toBeTruthy();
+    expect(screen.getByTestId("sticker-prize")).toBeTruthy();
+  });
+
+  it("hides the new vriendje behind a scratch card and never shows a percentage", () => {
     renderScreen();
     expect(screen.getByTestId("scratch-card").getAttribute("data-revealed")).toBe("false");
     expect(screen.getByTestId("scratch-foil")).toBeTruthy();
     expect(screen.queryByText(/%/)).toBeNull();
-    expect(screen.getByText("Kras de sticker vrij!")).toBeTruthy();
-    expect(screen.queryByText("Diepvries-pinguïn")).toBeNull();
+    expect(screen.getByText("Kras je nieuwe vriendje vrij!")).toBeTruthy();
+    expect(screen.queryByText("Pip Pinguïn")).toBeNull();
+    expect(screen.queryByText(/sticker/i)).toBeNull();
   });
 
-  it("reveals the sticker from the accessible fallback", () => {
+  it("reveals the vriendje from the accessible fallback", () => {
     renderScreen();
     fireEvent.click(screen.getByTestId("scratch-reveal"));
     expect(screen.getByTestId("scratch-card").getAttribute("data-revealed")).toBe("true");
-    expect(screen.getByText("Diepvries-pinguïn")).toBeTruthy();
+    expect(screen.getByText("Pip Pinguïn")).toBeTruthy();
+    expect(screen.queryByText("Kras je nieuwe vriendje vrij!")).toBeNull();
     expect(screen.queryByTestId("scratch-foil")).toBeNull();
     const image = screen.getByTestId("scratch-card").querySelector("img");
     expect(image?.getAttribute("src")).toBe("/stickers/anim/pinguin-anim.webp");

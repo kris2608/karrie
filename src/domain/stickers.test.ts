@@ -3,12 +3,41 @@ import { isStickerId, knownStickers, nextSticker, resolveStickerId, STICKERS, st
 
 const ALL = STICKERS.map((sticker) => sticker.id);
 
+const APPROVED_NAMES: Record<(typeof STICKERS)[number]["id"], string> = {
+  pinguin: "Pip Pinguïn",
+  beer: "Bram Bakkerbeer",
+  vos: "Fien Fruitvos",
+  aap: "Bobo Bananenaap",
+  muis: "Miep Kaasmuis",
+  kat: "Mies Melkkat",
+  konijn: "Kees Wortelkonijn",
+  bij: "Bibi Honingbij",
+  hond: "Bello Koekjeshond",
+  kikker: "Kwak Pizzakikker",
+  egel: "Prik Pasta-egel",
+  varken: "Knor Aardbeivarken",
+  panda: "Pim Pannenkoek",
+  uil: "Oehoe Bessen-uil",
+  dino: "Rex Broccolidino",
+  olifant: "Ollie Olifant",
+  luiaard: "Luuk Luiaard",
+  schildpad: "Sam Soepschildpad",
+  "karrie-kroon": "Koning Karrie",
+  "karrie-zonnebril": "Coole Karrie",
+  "karrie-koksmuts": "Chef Karrie",
+  "karrie-feest": "Feest-Karrie",
+  "karrie-super": "Super-Karrie",
+  "karrie-regenboog": "Regenboog-Karrie",
+};
+
 describe("sticker collection", () => {
-  it("lists 24 unique stickers with Dutch labels", () => {
+  it("lists 24 unique vriendjes with the approved playful Dutch names", () => {
     expect(STICKERS).toHaveLength(24);
     expect(new Set(ALL).size).toBe(24);
-    expect(stickerLabel("pinguin")).toBe("Diepvries-pinguïn");
-    expect(stickerLabel("karrie-regenboog")).toBe("Regenboog-Karrie");
+    for (const sticker of STICKERS) {
+      expect(stickerLabel(sticker.id)).toBe(APPROVED_NAMES[sticker.id]);
+    }
+    expect(stickerLabel("onbekend")).toBe("Vriendje");
     expect(STICKERS.filter((sticker) => sticker.group === "supermarket")).toHaveLength(18);
     expect(STICKERS.filter((sticker) => sticker.group === "karrie")).toHaveLength(6);
   });
