@@ -31,5 +31,6 @@ describe("finish screen scratch layout", () => {
     expect(bodiesFor(".complete-scratch").join("\n")).toMatch(/justify-content:\s*center/);
     expect(bodiesFor(".sticker-prize").join("\n")).toMatch(/border-radius:\s*28px/);
     expect(bodiesFor(".complete-actions").join("\n")).not.toMatch(/margin-top:\s*auto/);
+    expect(css).not.toMatch(/\.scratch-hint/);
   });
 });

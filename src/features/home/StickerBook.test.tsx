@@ -19,16 +19,20 @@ afterEach(() => {
 });
 
 describe("StickerBook", () => {
-  it("shows all 24 vriendjes and the earned count", () => {
+  it("shows all 24 vriendjes with quiet locked placeholders", () => {
     render(<StickerBook stickers={["pinguin", "ster", "beer"]} onClose={() => undefined} />);
     expect(screen.getByRole("heading", { name: "Vriendjes" })).toBeTruthy();
-    expect(screen.getByText("2 van 24 vriendjes verzameld")).toBeTruthy();
+    expect(screen.queryByText(/van 24 vriendjes verzameld/)).toBeNull();
     expect(screen.getByText("Pip Pinguïn")).toBeTruthy();
     expect(screen.getByText("Bram Bakkerbeer")).toBeTruthy();
     expect(screen.queryByText("Diepvries-pinguïn")).toBeNull();
+    expect(screen.queryByText("???")).toBeNull();
+    expect(screen.queryByText("?")).toBeNull();
     expect(screen.getByTestId("sticker-book").querySelectorAll("li")).toHaveLength(24);
     expect(screen.getByTestId("sticker-pinguin").querySelector("img")?.getAttribute("src")).toBe("/stickers/static/pinguin.webp");
     expect(screen.getByTestId("sticker-locked-vos")).toBeTruthy();
+    expect(screen.getByTestId("sticker-locked-vos").getAttribute("aria-label")).toBe("Nog niet verzameld");
+    expect(screen.getByTestId("sticker-locked-vos").textContent).toBe("");
     expect(screen.queryByTestId("sticker-vos")).toBeNull();
   });
 

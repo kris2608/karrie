@@ -26,7 +26,8 @@ describe("ScratchCard", () => {
     render(<ScratchCard stickerId="beer" />);
     expect(screen.getByTestId("scratch-card").getAttribute("data-revealed")).toBe("false");
     expect(screen.getByTestId("scratch-foil").getAttribute("aria-label")).toBe("Kras mij");
-    expect(screen.getByText("Kras mij!")).toBeTruthy();
+    expect(screen.queryByText("Kras mij!")).toBeNull();
+    expect(document.querySelector(".scratch-hint")).toBeNull();
     expect(screen.queryByText(/%/)).toBeNull();
     fireEvent.keyDown(screen.getByTestId("scratch-foil"), { key: "Enter" });
     expect(screen.getByTestId("scratch-card").getAttribute("data-revealed")).toBe("true");

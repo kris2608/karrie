@@ -10,6 +10,44 @@ type ScratchCardProps = {
   onRevealed?: () => void;
 };
 
+const HINT_COLOR = "rgba(70, 82, 94, 0.72)";
+const HINT_HAND_SIZE = 42;
+const HINT_TEXT_SIZE = 18;
+const HINT_GAP = 4;
+const HINT_HAND_PATHS = [
+  "M18 28.5V16.2c0-1.8 1.4-3.2 3.2-3.2s3.2 1.4 3.2 3.2V26",
+  "M24.4 25.2V14.8c0-1.7 1.3-3 3-3s3 1.3 3 3V26",
+  "M30.4 26.2v-8.4c0-1.6 1.2-2.8 2.8-2.8s2.8 1.2 2.8 2.8V29c0 6.2-4.2 10.4-10.2 10.4h-2.2c-4.8 0-8.6-2.6-10.4-6.6l-2.3-5.1c-.7-1.6.1-3.4 1.7-4.1 1.5-.6 3.2.1 3.9 1.6L18 28.5",
+] as const;
+const HINT_SWIPE_PATH = "M12 18.5c2.4-3.8 6.2-6 10.6-6.4";
+
+function paintHint(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  const handSize = Math.min(HINT_HAND_SIZE, width * 0.18);
+  const textSize = Math.max(14, Math.round(HINT_TEXT_SIZE * (handSize / HINT_HAND_SIZE)));
+  const block = handSize + HINT_GAP + textSize;
+  const top = (height - block) / 2;
+  const scale = handSize / 48;
+
+  ctx.save();
+  ctx.translate((width - handSize) / 2, top);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = HINT_COLOR;
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const path of HINT_HAND_PATHS) ctx.stroke(new Path2D(path));
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = 2.2;
+  ctx.stroke(new Path2D(HINT_SWIPE_PATH));
+  ctx.restore();
+
+  ctx.fillStyle = HINT_COLOR;
+  ctx.font = `900 ${textSize}px Nunito, Trebuchet MS, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("Kras mij!", width / 2, top + handSize + HINT_GAP + textSize / 2);
+}
+
 function paintFoil(ctx: CanvasRenderingContext2D, width: number, height: number) {
   const foil = ctx.createLinearGradient(0, 0, width, height);
   foil.addColorStop(0, "#cfd6de");
@@ -18,6 +56,7 @@ function paintFoil(ctx: CanvasRenderingContext2D, width: number, height: number)
   ctx.globalCompositeOperation = "source-over";
   ctx.fillStyle = foil;
   ctx.fillRect(0, 0, width, height);
+  paintHint(ctx, width, height);
 }
 
 function scratchDot(ctx: CanvasRenderingContext2D, x: number, y: number) {
@@ -158,49 +197,19 @@ export function ScratchCard({ stickerId, onRevealed }: ScratchCardProps) {
         </span>
       </div>
       {!revealed && (
-        <>
-          <canvas
-            ref={canvasRef}
-            className="scratch-foil"
-            data-testid="scratch-foil"
-            role="button"
-            tabIndex={0}
-            aria-label="Kras mij"
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerUp}
-            onKeyDown={onKeyDown}
-          />
-          <div className="scratch-hint" aria-hidden="true">
-            <svg viewBox="0 0 48 48" className="scratch-hint-hand">
-              <path
-                d="M18 28.5V16.2c0-1.8 1.4-3.2 3.2-3.2s3.2 1.4 3.2 3.2V26"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-              />
-              <path
-                d="M24.4 25.2V14.8c0-1.7 1.3-3 3-3s3 1.3 3 3V26"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-              />
-              <path
-                d="M30.4 26.2v-8.4c0-1.6 1.2-2.8 2.8-2.8s2.8 1.2 2.8 2.8V29c0 6.2-4.2 10.4-10.2 10.4h-2.2c-4.8 0-8.6-2.6-10.4-6.6l-2.3-5.1c-.7-1.6.1-3.4 1.7-4.1 1.5-.6 3.2.1 3.9 1.6L18 28.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path d="M12 18.5c2.4-3.8 6.2-6 10.6-6.4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" opacity="0.55" />
-            </svg>
-            <span>Kras mij!</span>
-          </div>
-        </>
+        <canvas
+          ref={canvasRef}
+          className="scratch-foil"
+          data-testid="scratch-foil"
+          role="button"
+          tabIndex={0}
+          aria-label="Kras mij"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onKeyDown={onKeyDown}
+        />
       )}
       {!revealed && (
         <button type="button" className="sr-only" data-testid="scratch-reveal" onClick={() => { unlockAudio(); reveal(); }}>
