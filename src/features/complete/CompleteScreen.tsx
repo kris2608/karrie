@@ -17,22 +17,18 @@ import { softSpring } from "../../motion/variants";
 import { trackEvent } from "../../services/analytics";
 import { ensureAdventureCompleted } from "../../services/analyticsMilestones";
 import { useAdventure } from "../../state/AdventureContext";
-import { SaveListSheet } from "../review/SaveListSheet";
-import { ShareListSheet } from "../share/ShareListSheet";
 
 const CHEST_AT = 0.5;
 /** After the sticker has appeared, so the child's celebration is never interrupted. */
 const FEEDBACK_AT = CHEST_AT + 1.7;
 
 export function CompleteScreen() {
-  const { adventure, saved, completedAdventures, feedbackAsked, dispatch } = useAdventure();
+  const { adventure, completedAdventures, feedbackAsked, dispatch } = useAdventure();
   const navigate = useNavigate();
   const reduced = useReducedMotion() ?? false;
   const stars = adventure ? starTotal(adventure.items) : 0;
   const bonus = adventure ? stars - foundCount(adventure.items) : 0;
   const [shown, setShown] = useState(reduced ? stars : 0);
-  const [saving, setSaving] = useState(false);
-  const [sharing, setSharing] = useState(false);
   const [inviteReady, setInviteReady] = useState(reduced);
   const fired = useRef(false);
   const invite = wantsFeedbackInvite(completedAdventures, feedbackAsked);
@@ -85,7 +81,6 @@ export function CompleteScreen() {
 
   if (!adventure || adventure.phase !== "done") return <Navigate to="/" replace />;
 
-  const favorite = saved.some((list) => list.id === adventure.id && list.favorite);
   const sticker = adventure.stickerId ?? "ster";
   const flyers = reduced ? 0 : Math.min(stars, 5);
 
@@ -170,37 +165,10 @@ export function CompleteScreen() {
       )}
 
       <div className="complete-actions">
-        <PressButton
-          variant="primary"
-          size="l"
-          wide
-          onClick={() => {
-            dispatch({ type: "new-draft" });
-            navigate("/toevoegen");
-          }}
-        >
-          Nieuw avontuur
-        </PressButton>
-        <PressButton variant="secondary" wide data-testid="save-list" disabled={favorite} onClick={() => setSaving(true)}>
-          {favorite ? "Bewaard" : "Bewaar lijstje"}
-        </PressButton>
-        <PressButton variant="quiet" wide data-testid="share-list-complete" onClick={() => setSharing(true)}>
-          Deel lijstje
-        </PressButton>
-        <button type="button" className="text-button" onClick={() => navigate("/")}>
+        <PressButton variant="primary" size="l" wide data-testid="complete-home" onClick={() => navigate("/")}>
           Naar het begin
-        </button>
+        </PressButton>
       </div>
-      <SaveListSheet
-        open={saving}
-        adventure={adventure}
-        onClose={() => setSaving(false)}
-        onSave={(name, store) => {
-          dispatch({ type: "save-favorite", name, store });
-          setSaving(false);
-        }}
-      />
-      <ShareListSheet open={sharing} source={adventure} onClose={() => setSharing(false)} />
     </main>
   );
 }
