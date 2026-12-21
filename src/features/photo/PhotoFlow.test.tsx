@@ -168,6 +168,8 @@ describe("PhotoFlow shutter barcode safety net", () => {
     expect(lookupBarcode).toHaveBeenCalledWith(CALVE, []);
     expect(recognize).not.toHaveBeenCalled();
     expect(playBeep).toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Pindakaas" })).toBeTruthy();
+    fireEvent.click(screen.getByTestId("photo-edit-open"));
     expect(screen.getByTestId("photo-name")).toHaveProperty("value", "Pindakaas");
   });
 

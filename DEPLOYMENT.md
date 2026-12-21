@@ -579,7 +579,7 @@ Reken op ongeveer $0,004 per foto: 100 foto's per maand kosten zo'n $0,40. Het d
 Dit is nog niet op een echte iPhone of Android-telefoon getest. Loop deze lijst daarom op beide toestellen na en noteer toestel, versie en of de camera direct opende.
 
 - **Toevoegen**: tik op de camera naast het zoekveld. De telefoon vraagt één keer om camera-toegang. Het camerascherm toont live beeld van de achtercamera, niet de galerij.
-- Richt op een pot pindakaas en tik op de ontspanknop. Na ongeveer 3 seconden zie je **Herkend!** met naam, merk en afdeling. Er is geen bijsnijdstap.
+- Richt op een pot pindakaas en tik op de ontspanknop. Na ongeveer 3 seconden zie je de productnaam, merk en afdeling. Tik op het potlood om naam of afdeling aan te passen. Er is geen bijsnijdstap.
 - Tik op **Toevoegen en verder scannen**. De camera komt meteen terug met even **Pindakaas staat op je lijst** (en een plopje als geluid aan staat); de pot die nog in beeld is, springt niet meteen weer op. Scan daarna een streepjescode en fotografeer nog een product: beide werken in dezelfde camera. Snel twee keer tikken zet het product maar één keer op de lijst.
 - Tik bij het laatste product op **Toevoegen en klaar**: de camera sluit en je bent terug bij **Toevoegen**. Het product staat met jouw foto op de lijst, niet met een tekening. Binnen ongeveer 10 seconden kan die foto vervangen worden door een voorbeeldfoto; in het productvenster zie je welke en waarvandaan, en vaak ook **Productinformatie** (Nutri-Score, voedingswaarden, bron).
 - Zet **Banaan** uit de catalogus op de lijst. Hij houdt de tekening. In het productvenster zet **Voorbeeldfoto** een foto aan en **Geen voorbeeldfoto** de tekening terug.
@@ -589,7 +589,7 @@ Dit is nog niet op een echte iPhone of Android-telefoon getest. Loop deze lijst 
 - Fotografeer een los brood. Het resultaat zegt **Karrie gebruikt de tekening van brood** en de lijst toont de tekening.
 - Zet eerst **Pindakaas** uit de catalogus op de lijst en fotografeer een pot pindakaas. Karrie vraagt **Wil je deze foto gebruiken voor Pindakaas?** en maakt geen dubbele regel.
 - Fotografeer de achterkant met de ingrediënten (suiker, zout). Het resultaat toont **Bonusmissie: …** met **Op het etiket gezien** en **Staat aan**.
-- Fotografeer twee producten tegelijk of maak een wazige foto. Karrie zegt **Klopt dit?** of **Niet zeker** en laat je alles zelf invullen.
+- Fotografeer twee producten tegelijk of maak een wazige foto. Karrie laat je naam en afdeling zelf controleren of invullen.
 - Fotografeer een product met iemands gezicht erbij. Karrie toont **Alleen het product graag**.
 - Weiger de camera een keer. Het scherm legt uit hoe je toegang geeft, en **Kies uit galerij** werkt nog.
 - Zet de app op de achtergrond terwijl de camera open is. Het cameralampje moet uitgaan.

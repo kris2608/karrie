@@ -2064,6 +2064,173 @@ a.settings-link { text-decoration: none; color: inherit; }
 .scan-actions > * { flex: 1 1 140px; white-space: nowrap; }
 .scan-attribution { font-size: 0.8rem; color: var(--ink-mute); text-align: center; }
 
+/* Post-scan confirmation: calm column, same cream sheet as Klopt het lijstje. */
+.sheet-card:has(.scan-confirm) { background: #fff8eb; }
+.sheet-body:has(> .scan-confirm) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow: hidden;
+  padding-top: 0;
+  padding-bottom: var(--space-2);
+}
+.scan-confirm {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: stretch;
+}
+.scan-confirm-hero {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding-top: 2px;
+  text-align: center;
+}
+.scan-confirm-art-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 134px;
+  height: 134px;
+  margin-bottom: 2px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 8px 18px -10px rgba(43, 54, 64, 0.38), var(--outline-soft);
+}
+.scan-confirm-art-wrap .scan-card-art,
+.scan-confirm-art-wrap .product-art,
+.scan-confirm-art-wrap .item-photo {
+  width: 108px;
+  height: 108px;
+}
+.scan-confirm-art-wrap .item-photo {
+  border-radius: 50%;
+  box-shadow: none;
+  --photo-fill: 86%;
+}
+.scan-confirm-art-wrap .item-photo.is-waiting .product-art-fallback img { opacity: 1; }
+.scan-confirm-art-wrap .product-art { filter: none; }
+.scan-nutri {
+  position: absolute;
+  right: -4px;
+  bottom: 4px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff, 0 3px 8px -3px rgba(43, 54, 64, 0.4);
+  font-size: 0.92rem;
+  line-height: 1;
+}
+.scan-confirm-edit {
+  position: absolute;
+  top: -2px;
+  right: -6px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ink-soft);
+  background: #fff;
+  box-shadow: 0 2px 0 rgba(120, 72, 20, 0.1), var(--outline-soft);
+  cursor: pointer;
+}
+.scan-confirm-edit svg { width: 16px; height: 16px; }
+.scan-confirm-edit:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+.sheet-card h2.scan-confirm-title {
+  margin: 0;
+  max-width: 100%;
+  font-size: 1.42rem;
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.scan-confirm-meta {
+  margin: 0;
+  color: var(--ink-mute);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+.scan-confirm-note {
+  color: var(--ink-mute);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.scan-confirm .pp-pill-category { margin-top: 2px; }
+.scan-confirm .sheet-note {
+  margin: 0;
+  font-size: 0.88rem;
+  text-align: center;
+}
+.scan-confirm-actions { display: grid; gap: var(--space-2); }
+.scan-confirm .scan-attribution {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+.scan-confirm.is-editing { gap: var(--space-3); }
+.scan-confirm-edit-head {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+.scan-confirm-art-wrap.is-compact {
+  width: 62px;
+  height: 62px;
+  margin: 0;
+}
+.scan-confirm-art-wrap.is-compact .scan-card-art,
+.scan-confirm-art-wrap.is-compact .product-art,
+.scan-confirm-art-wrap.is-compact .item-photo {
+  width: 48px;
+  height: 48px;
+}
+.scan-confirm-art-wrap.is-compact .scan-nutri {
+  right: -6px;
+  bottom: -2px;
+  width: 22px;
+  height: 22px;
+  font-size: 0.72rem;
+}
+.scan-confirm-edit-copy { min-width: 0; }
+.scan-confirm.is-editing h2.scan-confirm-title {
+  font-size: 1.12rem;
+  text-align: left;
+}
+.scan-confirm.is-editing .scan-confirm-meta { text-align: left; }
+.scan-confirm-gereed {
+  min-height: 36px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.scan-confirm-fields { display: grid; gap: var(--space-3); }
+.scan-confirm-fields .scan-field input:focus,
+.scan-confirm-fields .scan-field input:focus-visible,
+.scan-confirm-fields .scan-field select:focus,
+.scan-confirm-fields .scan-field select:focus-visible {
+  outline: 3px solid var(--teal-shade);
+  outline-offset: 3px;
+  box-shadow: inset 0 0 0 2px rgba(120, 72, 20, 0.1);
+}
+
 /* Review */
 
 .screen-review { padding-bottom: calc(var(--dock-h) + var(--safe-bottom) + var(--space-6)); }
