@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { isBundledCatalogId, productById } from "../data/catalog";
 import { categoryLabelShort } from "../domain/categories";
 import { CATEGORY_EMOJI, CATEGORY_TINT } from "../domain/categoryTint";
@@ -132,17 +132,51 @@ export function useArt(item: ArtItem): { pick: ArtPick | null; drawing: string |
   return { pick, drawing, store: pick?.source === "prijsprofeet" ? store : null, name: pick?.source === "name" ? named : null };
 }
 
-function FallbackTile({ category, className, pending }: { category: CategoryId; className?: string; pending?: boolean }) {
+/**
+ * Neutral stand-in for a typed product whose drawing is not there yet. It names no department on purpose: a lettuce
+ * or an apple for "Gember" is wrong for the seconds it takes before the real drawing arrives.
+ */
+export function ArtPlaceholder({ className, pulsing = true }: { className?: string; pulsing?: boolean }) {
+  const classes = ["product-art", "fallback-tile", "art-placeholder", pulsing ? "drawing-pending" : "", className ?? ""].filter(Boolean).join(" ");
+  return (
+    <span className={classes} data-source={pulsing ? "pending" : "placeholder"}>
+      <span className="placeholder-cue" aria-hidden="true">
+        {pulsing ? (
+          <svg className="placeholder-icon is-sparkle" viewBox="0 0 48 48">
+            <path d="M20 6c1.4 8.6 4.4 11.6 13 13-8.6 1.4-11.6 4.4-13 13-1.4-8.6-4.4-11.6-13-13 8.6-1.4 11.6-4.4 13-13z" />
+            <path className="placeholder-spark" d="M36 26c.9 5 2.6 6.7 7.6 7.6-5 .9-6.7 2.6-7.6 7.6-.9-5-2.6-6.7-7.6-7.6 5-.9 6.7-2.6 7.6-7.6z" />
+          </svg>
+        ) : (
+          <svg className="placeholder-icon is-picture" viewBox="0 0 48 48">
+            <rect x="6" y="9" width="36" height="30" rx="8" fill="none" strokeWidth="3.6" />
+            <circle cx="17" cy="20" r="3.6" />
+            <path d="M9 34l10-9 7 6 5-4 8 7z" />
+          </svg>
+        )}
+        {pulsing && (
+          <span className="placeholder-dots">
+            <i />
+            <i />
+            <i />
+          </span>
+        )}
+      </span>
+      <span className="fallback-word">{pulsing ? "Tekening wordt gemaakt…" : ""}</span>
+    </span>
+  );
+}
+
+function FallbackTile({ category, className }: { category: CategoryId; className?: string }) {
   return (
     <span
-      className={className ? `product-art fallback-tile ${className}${pending ? " drawing-pending" : ""}` : `product-art fallback-tile${pending ? " drawing-pending" : ""}`}
-      data-source={pending ? "pending" : "tile"}
+      className={className ? `product-art fallback-tile ${className}` : "product-art fallback-tile"}
+      data-source="tile"
       style={{ ["--tile" as string]: CATEGORY_TINT[category] }}
     >
       <span className="fallback-emoji" aria-hidden="true">
         {CATEGORY_EMOJI[category]}
       </span>
-      <span className="fallback-word">{pending ? "Tekening…" : categoryLabelShort(category)}</span>
+      <span className="fallback-word">{categoryLabelShort(category)}</span>
     </span>
   );
 }
@@ -153,6 +187,9 @@ export function ItemArt({ item, className }: { item: ArtItem; className?: string
   const tile = !pick && !drawing && wantsTile(item);
   const shown = pick ? "photo" : drawing ? "drawing" : pending ? "pending" : tile ? "tile" : "stock_drawing";
   const key = item.productId ?? item.icon;
+  /** A drawing that arrives after the placeholder fades in; one that was already there just shows. */
+  const waited = useRef(false);
+  if (pending) waited.current = true;
   useEffect(() => {
     trackEvent({ name: "product_image_shown", data: { kind: shown } }, `image-shown:${shown}:${key}`);
   }, [shown, key]);
@@ -166,12 +203,13 @@ export function ItemArt({ item, className }: { item: ArtItem; className?: string
   }
   if (drawing) {
     return (
-      <span className={className ? `product-art item-drawing ${className}` : "product-art item-drawing"}>
+      <span className={["product-art item-drawing", waited.current ? "art-arrive" : "", className ?? ""].filter(Boolean).join(" ")}>
         <img src={drawing} alt="" decoding="async" draggable={false} onError={() => markBroken(drawing)} />
       </span>
     );
   }
-  if ((tile || pending) && item.category) return <FallbackTile category={item.category} className={className} pending={pending} />;
+  if (pending) return <ArtPlaceholder className={className} />;
+  if (tile && item.category) return <FallbackTile category={item.category} className={className} />;
   const stockId = item.productId && isBundledCatalogId(item.productId) ? item.productId : item.icon;
   return <ProductArt id={stockId} className={className} />;
 }

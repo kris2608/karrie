@@ -427,7 +427,7 @@ export function AddScreen() {
   }
 
   /** What the sheet already found goes straight onto the new item, so the background tidy-up has nothing left to ask. */
-  function confirmCustom(name: string, { tidy, answer }: NewProductChoice, after: "more" | "list") {
+  function confirmCustom(name: string, { tidy, answer }: NewProductChoice) {
     const productId = customProductId(name);
     addCustom(name);
     const branded = answer?.classification === "branded" && answer.brand ? answer : null;
@@ -436,8 +436,7 @@ export function AddScreen() {
     else if (tidy.status === "ok") dispatch({ type: "enrich-custom", productId, result: tidy.enrichment, illustrations: tidy.illustrations });
     setNewName(null);
     setQuery("");
-    if (after === "list") navigate("/controleren");
-    else searchRef.current?.focus();
+    searchRef.current?.focus();
   }
 
   function addCustom(name: string) {
@@ -723,7 +722,7 @@ export function AddScreen() {
       </div>
 
       <Sheet open={newName !== null} onClose={() => setNewName(null)} label="Nieuw product">
-        {shown && <NewProductSheet key={shown.token} name={shown.name} onAdd={(choice, after) => confirmCustom(shown.name, choice, after)} onCancel={() => setNewName(null)} />}
+        {shown && <NewProductSheet key={shown.token} name={shown.name} onAdd={(choice) => confirmCustom(shown.name, choice)} />}
       </Sheet>
 
       <Sheet open={pasteOpen} onClose={() => setPasteOpen(false)} label="Lijst plakken">
