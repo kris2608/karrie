@@ -6,11 +6,12 @@ import { AlternativePreviewSheet } from "./AlternativePreviewSheet";
 import { ItemSheet } from "./ItemSheet";
 
 const dispatch = vi.fn();
+const adventureState: { retailer?: "albert_heijn" | "jumbo" } = {};
 
 vi.mock("../../state/AdventureContext", () => ({
   useAdventure: () => ({
     dispatch,
-    adventure: null,
+    adventure: adventureState.retailer ? { retailer: adventureState.retailer } : null,
     settings: { referenceImages: true, smartDiscovery: true },
     declined: [],
   }),
@@ -23,7 +24,7 @@ vi.mock("../../components/ItemArt", () => ({
 }));
 
 vi.mock("../add/useOffNutrition", () => ({
-  useOffNutrition: () => undefined,
+  useOffNutrition: (_ean: string | undefined, existing?: { nutriscore?: string }) => existing,
 }));
 
 vi.mock("./PictureBlock", () => ({
@@ -38,6 +39,7 @@ vi.mock("../../storage/nameImages", () => ({
 afterEach(() => {
   cleanup();
   dispatch.mockReset();
+  delete adventureState.retailer;
 });
 
 const photo = {
@@ -75,6 +77,7 @@ const eanItem: AdventureItem = {
   packageSize: "200 g",
   source: "off",
   offAttribution: true,
+  nutrition: { nutriscore: "d" },
 };
 
 describe("AlternativePreviewSheet", () => {
@@ -113,15 +116,20 @@ describe("ItemSheet EAN simplification", () => {
     expect(screen.queryByTestId("picture-block")).toBeNull();
     expect(screen.queryByTestId("photo-pack")).toBeNull();
     expect(screen.getByTestId("item-edit-open").textContent).toBe("Aanpassen");
+    expect(screen.getByTestId("item-edit-open").className).toContain("pbtn-quiet");
+    expect(screen.getByTestId("nutri-score")).toBeTruthy();
+    expect(screen.getByTestId("item-detail").querySelector(".pp-nutri")).toBeTruthy();
     fireEvent.click(screen.getByTestId("item-edit-open"));
     expect(screen.queryByTestId("item-edit-open")).toBeNull();
     expect(screen.queryByText("Meer informatie")).toBeNull();
     expect(screen.queryByText("Minder opties")).toBeNull();
     expect(screen.getByTestId("item-edit")).toBeTruthy();
+    expect(screen.getByTestId("item-detail").className).toContain("is-editing");
     expect(screen.getByTestId("item-name")).toBeTruthy();
     expect(screen.getByText("Afdeling")).toBeTruthy();
     expect(screen.queryByText("Kies een tekening")).toBeNull();
     expect(screen.getByTestId("remove-item")).toBeTruthy();
+    expect(screen.getByTestId("remove-item").className).toContain("pbtn-quiet");
   });
 
   it("keeps picture block and drawing edit under Aanpassen for non-EAN items", () => {
@@ -135,5 +143,22 @@ describe("ItemSheet EAN simplification", () => {
     expect(screen.getByTestId("picture-block")).toBeTruthy();
     expect(screen.getByTestId("photo-pack")).toBeTruthy();
     expect(screen.getByText("Kies een tekening")).toBeTruthy();
+    expect(screen.getByTestId("photo-pack").className).toContain("pbtn-quiet");
+  });
+
+  it("keeps the store-mismatch notice on the calm detail card", () => {
+    adventureState.retailer = "albert_heijn";
+    render(
+      <ItemSheet
+        item={{ ...eanItem, name: "Verse Soep Tomaat Basilicum", brand: "Jumbo's", privateLabelRetailer: "jumbo" }}
+        onClose={() => undefined}
+        onRestore={() => undefined}
+        onPhoto={() => undefined}
+        onRemove={() => undefined}
+      />,
+    );
+    expect(screen.getByTestId("cross-retailer-note").textContent).toMatch(/Jumbo-product/);
+    expect(screen.getByTestId("cross-retailer-note").textContent).toMatch(/Albert Heijn/);
+    expect(screen.getByTestId("cross-retailer-note").className).toContain("item-sheet-note");
   });
 });
