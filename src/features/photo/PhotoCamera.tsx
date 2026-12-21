@@ -66,6 +66,8 @@ export function PhotoCamera({ title, hint, localOnly, busy, slow, preview, scanB
 
   const scanning = scanBarcodes && status === "live" && !busy;
   useBarcode({ videoRef, active: scanning, session: attempt, onDetect: onBarcode, onSighting: setSighting, onPrefetch: onBarcodePrefetch });
+  /** Hold the shutter while a barcode is in view or being looked up, so a tap cannot send that frame to OpenAI. */
+  const holdShutter = scanBarcodes && (sighting != null || barcodeStatus === "looking");
 
   const [lookupSlow, setLookupSlow] = useState(false);
   useEffect(() => {
@@ -88,7 +90,7 @@ export function PhotoCamera({ title, hint, localOnly, busy, slow, preview, scanB
 
   async function shoot() {
     const video = videoRef.current;
-    if (!video || status !== "live" || busy) return;
+    if (!video || status !== "live" || busy || holdShutter) return;
     setStatus("capturing");
     buzz(12);
     try {
@@ -208,10 +210,10 @@ export function PhotoCamera({ title, hint, localOnly, busy, slow, preview, scanB
           <span className="shutter-spacer" aria-hidden="true" />
           <motion.button
             type="button"
-            className="shutter"
+            className={holdShutter ? "shutter is-held" : "shutter"}
             aria-label={localOnly ? "Maak foto" : "Maak foto en herken product"}
             data-testid="shutter"
-            disabled={status !== "live" || busy}
+            disabled={status !== "live" || busy || holdShutter}
             whileTap={reduced ? undefined : { scale: 0.9 }}
             onClick={() => void shoot()}
           >
