@@ -5,7 +5,7 @@ import { CameraIcon } from "../../components/ui/PhotoButton";
 import { PressButton } from "../../components/ui/PressButton";
 import { Sheet } from "../../components/ui/Sheet";
 import { StarIcon } from "../../components/ui/StarIcon";
-import { CATEGORIES, categoryLabel } from "../../domain/categories";
+import { CATEGORIES, categoryLabel, isCategoryId } from "../../domain/categories";
 import { CATEGORY_TINT } from "../../domain/categoryTint";
 import { hasSuggestion, missionOn } from "../../domain/discovery";
 import { privateLabelLookupKey, privateLabelQuery, wantsPrivateLabels } from "../../domain/imageIdentity";
@@ -55,6 +55,30 @@ export function ItemSheet({ item, onClose, onRestore, onPhoto, onRemove, offer, 
         />
       )}
     </Sheet>
+  );
+}
+
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M4 20h4.2L19.4 8.8a1.8 1.8 0 0 0 0-2.5l-1.7-1.7a1.8 1.8 0 0 0-2.5 0L4 15.8V20z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M13.6 6.2l4.2 4.2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function SelectChevron() {
+  return (
+    <svg className="scan-select-chevron" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -177,6 +201,17 @@ function ItemEditor({ item, onClose, onRestore, onPhoto, onRemove, offer, retail
               <NutriScoreMark grade={nutrition?.nutriscore} />
             </div>
           )}
+          {!editing && (
+            <button
+              type="button"
+              className="item-sheet-edit"
+              data-testid="item-edit-open"
+              aria-label="Aanpassen"
+              onClick={() => setEditing(true)}
+            >
+              <PencilIcon />
+            </button>
+          )}
         </div>
         <h2 className="pp-title">{heading.title}</h2>
         {heading.subtitle && <p className="pp-subtitle">{heading.subtitle}</p>}
@@ -226,12 +261,6 @@ function ItemEditor({ item, onClose, onRestore, onPhoto, onRemove, offer, retail
 
       <MissionBlock item={item} />
 
-      {!editing && (
-        <PressButton variant="quiet" wide data-testid="item-edit-open" onClick={() => setEditing(true)}>
-          Aanpassen
-        </PressButton>
-      )}
-
       {editing && (
         <div className="item-edit" data-testid="item-edit">
           <label className="scan-field">
@@ -246,22 +275,28 @@ function ItemEditor({ item, onClose, onRestore, onPhoto, onRemove, offer, retail
               onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
             />
           </label>
-          <fieldset className="scan-field">
-            <legend>Afdeling</legend>
-            <div className="chips">
-              {CATEGORIES.map((entry) => (
-                <button
-                  key={entry.id}
-                  type="button"
-                  className={entry.id === item.category ? "chip is-active" : "chip"}
-                  aria-pressed={entry.id === item.category}
-                  onClick={() => dispatch({ type: "edit-item", itemId: item.id, category: entry.id })}
-                >
-                  {entry.short}
-                </button>
-              ))}
-            </div>
-          </fieldset>
+          <label className="scan-field">
+            <span>Afdeling</span>
+            <span className="scan-select">
+              <select
+                data-testid="item-category"
+                value={item.category}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (isCategoryId(next) && next !== item.category) {
+                    dispatch({ type: "edit-item", itemId: item.id, category: next });
+                  }
+                }}
+              >
+                {CATEGORIES.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.label}
+                  </option>
+                ))}
+              </select>
+              <SelectChevron />
+            </span>
+          </label>
           {!item.ean && (
             <DrawingPicker
               name={name}
