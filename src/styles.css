@@ -3112,7 +3112,7 @@ a.settings-link { text-decoration: none; color: inherit; }
 @keyframes scan-dot {
   50% { transform: translateY(-8px); }
 }
-.scanner-message { min-height: 2.6rem; display: grid; place-items: center; text-align: center; }
+.scanner-message { min-height: 2.6rem; display: grid; place-items: center; text-align: center; margin-top: var(--space-2); }
 .scanner-hint { font-size: 1.15rem; font-weight: 900; }
 .camera-added {
   display: inline-flex;
@@ -3292,7 +3292,7 @@ a.settings-link { text-decoration: none; color: inherit; }
   touch-action: manipulation;
   justify-self: end;
   margin-left: var(--space-5);
-  margin-right: var(--space-1);
+  margin-right: var(--space-5);
 }
 .gallery-button svg { width: 24px; height: 24px; }
 .gallery-button:disabled { opacity: 0.45; cursor: default; }
@@ -3302,7 +3302,8 @@ a.settings-link { text-decoration: none; color: inherit; }
   width: 100%;
   max-width: 340px;
   margin-top: var(--space-1);
-  padding: 0 92px 10px 12px;
+  margin-inline: auto;
+  padding: 0 var(--space-4) 10px;
   font-size: 0.85rem;
   font-weight: 700;
   line-height: 1.35;
