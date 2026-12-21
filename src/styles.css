@@ -1586,7 +1586,9 @@ a.settings-link { text-decoration: none; color: inherit; }
   min-height: 0;
   overflow-x: clip;
   overflow-y: auto;
-  padding: var(--space-1) 2px var(--space-3);
+  /* Extra inset keeps the 3px + 3px edit-field focus ring inside the clip; negative margin holds the old field width. */
+  padding: 8px 8px var(--space-3);
+  margin: -4px -6px 0;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   scroll-padding-top: var(--space-3);
@@ -1666,6 +1668,15 @@ a.settings-link { text-decoration: none; color: inherit; }
 .item-sheet-panel.is-editing h2.pp-title { font-size: 1.35rem; }
 .item-sheet-panel.is-editing .pp-subtitle { font-size: 0.95rem; }
 .item-sheet-panel .item-edit { gap: var(--space-3); }
+/** Outer ring: the select missed the sheet inset-input rule, and overflow clipped the global outline. */
+.item-edit .scan-field input:focus,
+.item-edit .scan-field input:focus-visible,
+.item-edit .scan-field select:focus,
+.item-edit .scan-field select:focus-visible {
+  outline: 3px solid var(--teal-shade);
+  outline-offset: 3px;
+  box-shadow: inset 0 0 0 2px rgba(120, 72, 20, 0.1);
+}
 @media (max-height: 700px) {
   .item-sheet-panel .pp-art-wrap { width: 120px; margin-bottom: 0; }
   .item-sheet-panel .pp-art,
