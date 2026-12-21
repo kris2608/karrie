@@ -1,17 +1,14 @@
-import { motion } from "motion/react";
-import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ItemArt } from "../../components/ItemArt";
-import { ShareIcon } from "../../components/ui/ShareIcon";
 import { Sheet } from "../../components/ui/Sheet";
-import { useLongPress } from "../../components/ui/useLongPress";
 import { Toast, useNotice } from "../../components/ui/Toast";
 import type { Adventure, SavedList } from "../../domain/types";
+import { listDateLabel } from "../../domain/listDate";
 import { useAdventure } from "../../state/AdventureContext";
 import { listName } from "../../state/reducer";
 import { ForgetListSheet } from "../home/ForgetListSheet";
-import { ShareListSheet } from "../share/ShareListSheet";
-import { useStartHunt } from "../shop/useStartHunt";
 import { PressButton } from "../../components/ui/PressButton";
 
 export type ListsSheetProps = {
@@ -24,35 +21,37 @@ export type ListsSheetProps = {
 function ListsRow({
   list,
   active,
+  selected,
+  onSelect,
   onOpen,
-  onStart,
   onForget,
-  onShare,
 }: {
   list: SavedList;
   active: boolean;
+  selected: boolean;
+  onSelect: () => void;
   onOpen: () => void;
-  onStart: () => void;
   onForget: () => void;
-  onShare: () => void;
 }) {
-  const { pressing, handlers } = useLongPress(onForget);
   const label = listName(list) ?? list.name;
-  const detail = [`${list.items.length} ${list.items.length === 1 ? "product" : "producten"}`, list.store].filter(Boolean).join(" · ");
+  const count = `${list.items.length} ${list.items.length === 1 ? "product" : "producten"}`;
+  const date = listDateLabel(list.updatedAt);
+  const detail = [count, date].filter(Boolean).join(" · ");
   return (
-    <li className={pressing ? "lists-row is-pressing" : "lists-row"} data-active={active ? "true" : undefined}>
+    <li className="lists-row" data-active={active ? "true" : undefined} data-selected={selected ? "true" : undefined}>
       <motion.button
         type="button"
         className="lists-row-main"
+        aria-expanded={selected}
         aria-current={active ? "true" : undefined}
-        aria-label={`${label}, ${detail}${active ? ", huidig lijstje" : ""}. Lang drukken om te wissen`}
+        aria-label={`${label}, ${detail}${active ? ", huidig lijstje" : ""}`}
         data-testid="lists-row"
-        whileTap={{ scale: 0.98 }}
-        onClick={onOpen}
-        {...handlers}
+        whileTap={{ scale: 0.985 }}
+        onClick={onSelect}
       >
-        <span className="lists-row-text">
+        <span className="lists-row-head">
           <strong>{label}</strong>
+          {active && <span className="lists-pill">huidig</span>}
         </span>
         <span className="lists-row-body">
           <span className="lists-row-art">
@@ -60,23 +59,46 @@ function ListsRow({
               <ItemArt key={`${item.productId}-${index}`} item={item} />
             ))}
           </span>
-          <small>
-            {detail}
-            {active && <span className="lists-active"> · huidig</span>}
-          </small>
+          <small>{detail}</small>
         </span>
       </motion.button>
-      <button type="button" className="lists-row-action" data-testid="lists-share" aria-label={`Deel ${label}`} data-no-long-press onClick={onShare}>
-        <ShareIcon />
-      </button>
-      <PressButton variant="primary" size="s" className="lists-row-start" data-testid="lists-start" aria-label={`Start speurtocht met ${label}`} data-no-long-press onClick={onStart}>
-        Start
-      </PressButton>
-      <button type="button" className="lists-row-action lists-row-forget" data-testid="lists-forget" aria-label={`Wis ${label}`} data-no-long-press onClick={onForget}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
-        </svg>
-      </button>
+      <AnimatePresence initial={false}>
+        {selected && (
+          <>
+            <motion.button
+              key="forget"
+              type="button"
+              className="lists-row-action lists-row-forget"
+              data-testid="lists-forget"
+              aria-label={`Wis ${label}`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={onForget}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+              </svg>
+            </motion.button>
+            <motion.div
+              key="actions"
+              className="lists-row-actions"
+              data-testid="lists-actions"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.18 }}
+            >
+              <div className="lists-row-actions-inner">
+                <PressButton variant="primary" size="s" className="lists-row-open" data-testid="lists-open" aria-label={`Open ${label}`} onClick={onOpen}>
+                  Open
+                </PressButton>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
     </li>
   );
 }
@@ -90,15 +112,21 @@ function sortedLists(saved: SavedList[], adventure: Adventure | null): SavedList
   });
 }
 
-/** All saved shopping lists: switch, share, delete — without cluttering the main screen. */
+/** All saved shopping lists: tap a list to reveal Open and delete — the other rows stay quiet. */
 export function ListsSheet({ open, onClose, onOpened }: ListsSheetProps) {
   const { adventure, saved, dispatch } = useAdventure();
   const navigate = useNavigate();
   const undo = useNotice();
-  const [shareList, setShareList] = useState<SavedList | null>(null);
   const [forgetting, setForgetting] = useState<SavedList | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(adventure?.id ?? null);
   const lists = sortedLists(saved, adventure);
-  const hunt = useStartHunt("lists");
+  const activeId = adventure?.id ?? null;
+
+  // Every time the sheet opens, the current list is the one that shows its buttons.
+  useEffect(() => {
+    if (open) setSelectedId(activeId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   function afterOpen() {
     onClose();
@@ -109,11 +137,6 @@ export function ListsSheet({ open, onClose, onOpened }: ListsSheetProps) {
   function openList(list: SavedList) {
     dispatch({ type: "open-saved", id: list.id });
     afterOpen();
-  }
-
-  function startList(list: SavedList) {
-    onClose();
-    hunt.start(list.id);
   }
 
   function forgetList(list: SavedList) {
@@ -137,11 +160,11 @@ export function ListsSheet({ open, onClose, onOpened }: ListsSheetProps) {
                   <ListsRow
                     key={list.id}
                     list={list}
-                    active={adventure?.id === list.id}
+                    active={activeId === list.id}
+                    selected={selectedId === list.id}
+                    onSelect={() => setSelectedId((current) => (current === list.id ? null : list.id))}
                     onOpen={() => openList(list)}
-                    onStart={() => startList(list)}
                     onForget={() => setForgetting(list)}
-                    onShare={() => setShareList(list)}
                   />
                 ))}
               </ul>
@@ -149,8 +172,6 @@ export function ListsSheet({ open, onClose, onOpened }: ListsSheetProps) {
           </div>
         </div>
       </Sheet>
-      {hunt.voiceSheet}
-      <ShareListSheet open={Boolean(shareList)} source={shareList} onClose={() => setShareList(null)} />
       <ForgetListSheet list={forgetting} onCancel={() => setForgetting(null)} onConfirm={forgetList} />
       <Toast notice={undo.notice} onDismiss={undo.dismiss} />
     </>

@@ -524,81 +524,97 @@ h1, h2, p { margin: 0; }
 }
 .lists-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: start;
-  column-gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  padding: var(--space-2);
   border-radius: var(--radius-m);
   background: var(--card);
   box-shadow: var(--shadow-card);
-  overflow: visible;
+  overflow: hidden;
+  transition: box-shadow 0.18s ease;
 }
-.lists-row[data-active="true"] { outline: 2px solid var(--accent, #2f6fed); outline-offset: 1px; }
-.lists-row.is-pressing { opacity: 0.85; }
+.lists-row[data-selected="true"] { box-shadow: 0 0 0 2px var(--accent, #2f6fed), var(--shadow-card); }
 .lists-row-main {
-  grid-column: 1;
-  grid-row: 1 / span 2;
   display: grid;
-  align-content: start;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
+  min-height: 44px;
   margin: 0;
-  padding: 0;
+  padding: var(--space-3);
   border: 0;
   background: transparent;
   text-align: left;
   color: inherit;
   font: inherit;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.lists-row-art { display: flex; }
-.lists-row-art .product-art { width: 36px; filter: none; }
-.lists-row-art .product-art + .product-art { margin-left: -12px; }
-.lists-row-text { min-width: 0; }
-.lists-row-text strong {
-  display: block;
+.lists-row-head { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.lists-row-head strong {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 0.92rem;
+  font-size: 0.98rem;
   font-weight: 900;
 }
-.lists-row-body { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.lists-pill {
+  flex: none;
+  padding: 1px 9px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--accent, #2f6fed) 14%, white);
+  color: var(--accent, #2f6fed);
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.lists-row-body { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.lists-row-art { display: flex; flex: none; }
+.lists-row-art .product-art { width: 36px; filter: none; }
+.lists-row-art .product-art + .product-art { margin-left: -12px; }
 .lists-row-body small {
-  color: var(--ink-soft);
-  font-size: var(--text-label);
   min-width: 0;
   overflow: hidden;
+  color: var(--ink-soft);
+  font-size: var(--text-label);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.lists-active { font-weight: 700; color: var(--accent, #2f6fed); }
+.lists-row { position: relative; }
+.lists-row[data-selected="true"] .lists-row-head { padding-right: 44px; }
+.lists-row-actions { overflow: hidden; }
+.lists-row-actions-inner {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 var(--space-3) var(--space-3);
+}
+.lists-row-open { min-width: 0; min-height: 38px; padding: 0 var(--space-5); font-size: 0.92rem; }
 .lists-row-action {
   display: grid;
   place-items: center;
-  grid-row: 1;
-  align-self: center;
   width: 44px;
   height: 44px;
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-m);
-  background: transparent;
+  border-radius: var(--radius-pill);
+  background: rgba(0, 0, 0, 0.045);
   color: var(--ink-soft);
   cursor: pointer;
-  overflow: visible;
   -webkit-tap-highlight-color: transparent;
 }
-.lists-row-action svg {
-  display: block;
-  width: 22px;
-  height: 22px;
-  overflow: visible;
+.lists-row-action svg { display: block; width: 22px; height: 22px; overflow: visible; }
+.lists-row-forget {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 40px;
+  height: 40px;
+  background: transparent;
+  color: var(--danger, #c43c3c);
 }
-.lists-row-forget { color: var(--danger, #c43c3c); }
+.lists-row-forget svg { width: 20px; height: 20px; }
 .category-order-list {
   display: grid;
   gap: var(--space-2);
@@ -3113,7 +3129,6 @@ a.settings-link { text-decoration: none; color: inherit; }
 .start-big-sub { font-size: 0.8rem; font-weight: 800; opacity: 0.92; line-height: 1.2; }
 .dock-save { align-self: center; min-height: 40px; padding: 0 var(--space-4); color: var(--ink-soft); font-weight: 800; }
 .screen-review { padding-bottom: calc(var(--safe-bottom) + 190px); }
-.lists-row-start { grid-column: 2 / span 2; grid-row: 2; align-self: end; justify-self: end; min-height: 40px; padding: 0 var(--space-5); font-size: 0.95rem; }
 .home-resume {
   display: grid;
   gap: var(--space-2);

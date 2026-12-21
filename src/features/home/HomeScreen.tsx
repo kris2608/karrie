@@ -268,12 +268,12 @@ export function HomeScreen() {
                 </button>
               )}
               <button type="button" className="text-button home-new" data-testid="new-adventure" ref={newRef} onClick={() => startAdventure("return")}>
-                <span aria-hidden="true">+</span> Nieuw avontuur
+                <span aria-hidden="true">+</span> Nieuw lijstje
               </button>
             </div>
           ) : (
             <PressButton variant="primary" size="l" wide data-testid="new-adventure" ref={newRef} onClick={() => startAdventure("return")}>
-              Nieuw avontuur
+              Nieuw lijstje
             </PressButton>
           )}
           <InstallCard />
