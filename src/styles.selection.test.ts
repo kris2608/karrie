@@ -21,6 +21,14 @@ function hasDeclaration(selector: string, property: string, value: string): bool
 }
 
 describe("Android long-press selection guards", () => {
+  it("disables accidental selection and touch callouts across the PWA UI", () => {
+    for (const selector of ["*", "*::before", "*::after"]) {
+      expect(hasDeclaration(selector, "user-select", "none")).toBe(true);
+      expect(hasDeclaration(selector, "-webkit-user-select", "none")).toBe(true);
+      expect(hasDeclaration(selector, "-webkit-touch-callout", "none")).toBe(true);
+    }
+  });
+
   it("keeps product cards and their children from starting a native selection", () => {
     for (const selector of [".product-card", ".product-card *", ".product-card-shell *"]) {
       expect(hasDeclaration(selector, "user-select", "none")).toBe(true);
@@ -43,10 +51,19 @@ describe("Android long-press selection guards", () => {
     }
   });
 
-  it("leaves inputs and textareas selectable", () => {
-    expect(hasDeclaration("input", "user-select", "text")).toBe(true);
-    expect(hasDeclaration("textarea", "user-select", "text")).toBe(true);
-    expect(hasDeclaration("input", "-webkit-user-select", "text")).toBe(true);
-    expect(hasDeclaration("textarea", "-webkit-touch-callout", "default")).toBe(true);
+  it("leaves inputs, textareas, selects, and contenteditable fields selectable", () => {
+    for (const selector of [
+      "input",
+      "textarea",
+      "select",
+      '[contenteditable="true"]',
+      '[contenteditable=""]',
+      '[contenteditable="true"] *',
+      '[contenteditable=""] *',
+    ]) {
+      expect(hasDeclaration(selector, "user-select", "text")).toBe(true);
+      expect(hasDeclaration(selector, "-webkit-user-select", "text")).toBe(true);
+      expect(hasDeclaration(selector, "-webkit-touch-callout", "default")).toBe(true);
+    }
   });
 });
