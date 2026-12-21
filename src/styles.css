@@ -2310,7 +2310,7 @@ a.settings-link { text-decoration: none; color: inherit; }
   font-weight: 700;
   line-height: 1.2;
 }
-.shop-offer { justify-self: center; }
+.offer-tag-button.shop-offer { justify-self: center; }
 .qty {
   display: inline-block;
   margin-right: var(--space-2);
