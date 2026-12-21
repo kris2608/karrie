@@ -81,7 +81,7 @@ export const products: Product[] = [
   product("boter", "Boter", "dairy", "butter"),
   product("vla", "Vla", "dairy", "custard", ["vanillevla"]),
   product("karnemelk", "Karnemelk", "dairy", "milk"),
-  product("roomkaas", "Roomkaas", "dairy", "cream-cheese"),
+  product("roomkaas", "Roomkaas", "deli", "cream-cheese"),
   product("slagroom", "Slagroom", "dairy", "whipped-cream", ["slagroomspuit"]),
   product("koffie", "Koffie", "drinks", "coffee"),
   product("thee", "Thee", "drinks", "tea", ["theezakjes"]),
