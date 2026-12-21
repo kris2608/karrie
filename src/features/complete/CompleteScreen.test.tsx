@@ -88,7 +88,9 @@ describe("CompleteScreen", () => {
     expect(screen.getByTestId("scratch-card").getAttribute("data-revealed")).toBe("false");
     expect(screen.getByTestId("scratch-foil")).toBeTruthy();
     expect(screen.queryByText(/%/)).toBeNull();
-    expect(screen.getByText("Kras mij!")).toBeTruthy();
+    expect(screen.getByTestId("scratch-foil").getAttribute("aria-label")).toBe("Kras mij");
+    expect(screen.queryByText("Kras mij!")).toBeNull();
+    expect(document.querySelector(".scratch-hint")).toBeNull();
     expect(screen.getByText("Kras om je nieuwe vriendje te zien")).toBeTruthy();
     expect(screen.queryByText("Pip Pinguïn")).toBeNull();
     expect(screen.queryByText(/sticker/i)).toBeNull();

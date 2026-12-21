@@ -691,14 +691,23 @@ h1, h2, p { margin: 0; }
 .sticker-more { flex: none; color: var(--ink-soft); font-weight: 900; }
 .sticker-book {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-4) var(--space-2);
   margin: 0;
   padding: var(--space-3) 0;
   list-style: none;
 }
-.sticker-book li { display: grid; justify-items: center; gap: var(--space-2); font-weight: 900; text-align: center; }
+.sticker-book li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: calc(72px + var(--space-2) + 1.35em);
+  font-weight: 900;
+  text-align: center;
+}
 .sticker-book li.is-locked { color: var(--ink-soft); }
+.sticker-locked-name { display: block; min-height: 1.35em; }
 .sticker-play {
   display: grid;
   padding: 0;
@@ -723,10 +732,7 @@ h1, h2, p { margin: 0; }
 .sticker-art { width: 100%; height: 100%; object-fit: contain; }
 .sticker-art.product-art { filter: none; }
 .sticker-locked {
-  color: #8a97a3;
   background: #e6ebf0;
-  font-size: 1.4rem;
-  font-weight: 900;
 }
 .vriendje-spotlight {
   position: fixed;
@@ -2882,20 +2888,6 @@ a.settings-link { text-decoration: none; color: inherit; }
   touch-action: none;
   cursor: pointer;
 }
-.scratch-hint {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 4px;
-  pointer-events: none;
-  color: rgba(70, 82, 94, 0.72);
-  font-size: 1.15rem;
-  font-weight: 900;
-}
-.scratch-hint-hand { width: 42px; height: 42px; }
 .complete-actions {
   display: grid;
   justify-items: center;

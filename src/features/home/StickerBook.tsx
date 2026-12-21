@@ -54,9 +54,6 @@ export function StickerBook({ stickers, onClose }: { stickers: string[]; onClose
   return (
     <>
       <h2>Vriendjes</h2>
-      <p className="sheet-note">
-        {earned.size} van {STICKERS.length} vriendjes verzameld
-      </p>
       <ul className="sticker-book" data-testid="sticker-book">
         {STICKERS.map((sticker) => {
           const unlocked = earned.has(sticker.id);
@@ -75,11 +72,14 @@ export function StickerBook({ stickers, onClose }: { stickers: string[]; onClose
                   </span>
                 </button>
               ) : (
-                <span className="sticker-slot sticker-big sticker-locked" data-testid={`sticker-locked-${sticker.id}`} aria-hidden="true">
-                  ?
-                </span>
+                <span
+                  className="sticker-slot sticker-big sticker-locked"
+                  data-testid={`sticker-locked-${sticker.id}`}
+                  role="img"
+                  aria-label="Nog niet verzameld"
+                />
               )}
-              <span>{unlocked ? stickerLabel(sticker.id) : "???"}</span>
+              {unlocked ? <span>{stickerLabel(sticker.id)}</span> : <span className="sticker-locked-name" aria-hidden="true" />}
             </li>
           );
         })}
