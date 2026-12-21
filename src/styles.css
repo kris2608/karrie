@@ -1,6 +1,15 @@
 /* Base */
 
 * { box-sizing: border-box; }
+/* Tap-first PWA: long-press must not highlight headings, cards, pills, or art,
+   and must not open Android Touch to Search or the iOS callout menu. */
+*,
+*::before,
+*::after {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 html, body { overflow-x: clip; }
 html, body, #root { min-height: 100%; }
 body {
@@ -936,8 +945,14 @@ h1, h2, p { margin: 0; }
 }
 .sheet-card input,
 .sheet-card textarea,
+.sheet-card select,
 input,
-textarea {
+textarea,
+select,
+[contenteditable="true"],
+[contenteditable=""],
+[contenteditable="true"] *,
+[contenteditable=""] * {
   -webkit-user-select: text;
   user-select: text;
   -webkit-touch-callout: default;
