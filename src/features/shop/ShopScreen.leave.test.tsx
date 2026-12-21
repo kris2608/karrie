@@ -72,7 +72,7 @@ function LocationProbe() {
 afterEach(() => cleanup());
 
 describe("ShopScreen leave", () => {
-  it("asks before leaving and keeps the child in the shop until Naar huis", async () => {
+  it("asks before leaving and keeps the child in the shop until Naar het begin", async () => {
     render(
       <MemoryRouter initialEntries={["/winkel"]}>
         <Routes>
@@ -83,9 +83,22 @@ describe("ShopScreen leave", () => {
     );
 
     fireEvent.click(screen.getByTestId("bekijk-lijstje"));
-    expect(screen.getByLabelText("Lijst aanpassen")).toBeTruthy();
+    const list = screen.getByTestId("bekijk-lijstje-sheet");
+    const head = list.querySelector(".bekijk-lijstje-head");
+    expect(head?.querySelector("h2")?.textContent).toBe("Nog te vinden");
+    const tools = [...(head?.querySelectorAll(".bekijk-lijstje-tools button") ?? [])];
+    expect(tools.map((button) => button.getAttribute("aria-label"))).toEqual(["Stop met speuren", "Lijst aanpassen", "Sluiten"]);
+    expect(tools.every((button) => button.classList.contains("round-s"))).toBe(true);
+    expect(screen.getByRole("dialog", { name: "Nog te vinden" }).querySelector(".sheet-handle [data-testid='sheet-close']")).toBeNull();
+
     fireEvent.click(screen.getByTestId("stop-adventure"));
-    expect(screen.getByTestId("leave-shop").textContent).toContain("Stoppen met speuren?");
+    const leave = screen.getByTestId("leave-shop");
+    expect(leave.textContent).toContain("Stoppen met speuren?");
+    expect(screen.getByTestId("leave-stay").className).toContain("pbtn-secondary");
+    expect(screen.getByTestId("leave-stay").className).not.toContain("pbtn-go");
+    expect(screen.getByTestId("leave-home").textContent).toBe("Naar het begin");
+    expect(screen.getByRole("dialog", { name: "Stop met speuren" }).querySelector("[data-testid='sheet-close']")).toBeNull();
+
     fireEvent.click(screen.getByTestId("leave-stay"));
     await waitFor(() => expect(screen.queryByTestId("leave-shop")).toBeNull());
     expect(screen.queryByTestId("where")).toBeNull();
