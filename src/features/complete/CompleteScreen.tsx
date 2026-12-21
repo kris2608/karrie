@@ -2,7 +2,6 @@ import { animate, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { Karrie } from "../../components/mascot/Karrie";
-import { Chest } from "../../components/rewards/Chest";
 import { celebrate } from "../../components/rewards/confetti";
 import { PressButton } from "../../components/ui/PressButton";
 import { StarIcon } from "../../components/ui/StarIcon";
@@ -18,9 +17,9 @@ import { trackEvent } from "../../services/analytics";
 import { ensureAdventureCompleted } from "../../services/analyticsMilestones";
 import { useAdventure } from "../../state/AdventureContext";
 
-const CHEST_AT = 0.5;
-/** After the sticker has appeared, so the child's celebration is never interrupted. */
-const FEEDBACK_AT = CHEST_AT + 1.7;
+const STAR_AT = 0.2;
+/** After the vriendje has appeared, so the child's celebration is never interrupted. */
+const FEEDBACK_AT = 1.9;
 
 export function CompleteScreen() {
   const { adventure, completedAdventures, feedbackAsked, stickers, dispatch } = useAdventure();
@@ -63,7 +62,7 @@ export function CompleteScreen() {
       return;
     }
     const controls = animate(0, stars, {
-      delay: CHEST_AT + 0.2,
+      delay: STAR_AT,
       duration: Math.min(1.2, 0.25 + stars * 0.12),
       ease: "easeOut",
       onUpdate: (value) => setShown(Math.round(value)),
@@ -83,7 +82,6 @@ export function CompleteScreen() {
   if (!adventure || adventure.phase !== "done") return <Navigate to="/" replace />;
 
   const sticker = resolveStickerId(adventure.stickerId, stickers);
-  const flyers = reduced ? 0 : Math.min(stars, 5);
 
   function askFeedback() {
     dispatch({ type: "feedback-asked" });
@@ -92,44 +90,22 @@ export function CompleteScreen() {
   return (
     <main className="screen complete">
       <div className="complete-sky" aria-hidden="true" />
-      <section className="complete-stage">
-        <Karrie mood="complete" enter="pop" className="complete-mascot" />
-        <div className="chest-wrap">
-          <Chest open delay={CHEST_AT} />
-          {Array.from({ length: flyers }, (_, index) => (
-            <motion.span
-              key={index}
-              className="chest-star"
-              aria-hidden="true"
-              initial={{ x: (index - (flyers - 1) / 2) * 44, y: -150, scale: 0.6, opacity: 0 }}
-              animate={{ x: 0, y: 6, scale: [0.6, 1.1, 0.3], opacity: [0, 1, 0] }}
-              transition={{ delay: CHEST_AT + 0.25 + index * 0.12, duration: 0.55, ease: "easeIn" }}
-            >
-              <StarIcon />
-            </motion.span>
-          ))}
-        </div>
+      <section className="complete-hero" data-testid="complete-hero">
+        <Karrie mood="happy" enter="pop" className="complete-mascot" />
+        <motion.h1 initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...softSpring, delay: 0.12 }}>
+          Gelukt!
+        </motion.h1>
+        <p className="stars-line" aria-label={`${stars} ${stars === 1 ? "ster" : "sterren"}`}>
+          <StarIcon />
+          <strong>{shown}</strong> {stars === 1 ? "ster" : "sterren"}
+        </p>
+        {bonus > 0 && <p className="bonus-line">Waarvan {bonus} extra sterren van bonusmissies!</p>}
       </section>
 
-      <motion.h1 initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...softSpring, delay: 0.2 }}>
-        Gelukt!
-      </motion.h1>
-      <p className="stars-line" aria-label={`${stars} ${stars === 1 ? "ster" : "sterren"}`}>
-        <StarIcon />
-        <strong>{shown}</strong> {stars === 1 ? "ster" : "sterren"}
-      </p>
-      {bonus > 0 && <p className="bonus-line">Waarvan {bonus} extra sterren van bonusmissies!</p>}
-
-      <div className="sticker-prize">
+      <div className="sticker-prize" data-testid="sticker-prize">
         <ScratchCard stickerId={sticker} onRevealed={() => setStickerRevealed(true)} />
         <p>
-          {stickerRevealed ? (
-            <>
-              Nieuwe sticker: <strong>{stickerLabel(sticker)}</strong>
-            </>
-          ) : (
-            <>Kras de sticker vrij!</>
-          )}
+          {stickerRevealed ? <strong>{stickerLabel(sticker)}</strong> : <>Kras je nieuwe vriendje vrij!</>}
         </p>
       </div>
 

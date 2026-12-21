@@ -213,7 +213,7 @@ export function HomeScreen() {
               <span className="home-step-art" aria-hidden="true">
                 <StarIcon />
               </span>
-              <span className="home-step-label">Verdien sterren en stickers</span>
+              <span className="home-step-label">Verdien sterren en vriendjes</span>
             </li>
           </ol>
           <p className="home-practice-note">Thuis oefenen mag ook.</p>
@@ -285,7 +285,7 @@ export function HomeScreen() {
           ref={previewRef}
           type="button"
           className="sticker-preview"
-          aria-label={`Mijn stickers: ${preview.count}. Open het stickerboek`}
+          aria-label={`Vriendjes: ${preview.count}. Open de vriendjes`}
           data-testid="sticker-preview"
           whileTap={{ scale: 0.97 }}
           onClick={() => {
@@ -294,7 +294,7 @@ export function HomeScreen() {
           }}
         >
           <span className="sticker-preview-head" aria-hidden="true">
-            <strong>Mijn stickers</strong>
+            <strong>Vriendjes</strong>
             <span className="sticker-count">{preview.count}</span>
           </span>
           <span className="sticker-preview-row" aria-hidden="true">
@@ -354,7 +354,7 @@ export function HomeScreen() {
         />
       </Sheet>
 
-      <Sheet open={stickersOpen} onClose={closeStickers} label="Stickerboek">
+      <Sheet open={stickersOpen} onClose={closeStickers} label="Vriendjes">
         <StickerBook stickers={stickers} onClose={closeStickers} />
       </Sheet>
 

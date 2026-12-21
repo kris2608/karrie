@@ -74,6 +74,8 @@ const FIXED = [
   { event: "complete", text: "Wat heb jij goed geholpen vandaag!" },
   { event: "complete", text: "Ons boodschappenavontuur zit erop!" },
   { event: "complete", text: "Tadaa! Dat hebben we samen mooi gedaan!" },
+  { event: "sticker", text: "Kijk, je hebt een nieuw vriendje verdiend!" },
+  { event: "sticker", text: "Er is een nieuw vriendje voor jouw verzameling!" },
   { event: "sticker", text: "Kijk, je hebt een nieuwe sticker verdiend!" },
   { event: "sticker", text: "Er is een nieuwe sticker voor jouw stickerboek!" },
   { event: "mission", text: "Psst… ik heb een speciale opdracht voor je!" },

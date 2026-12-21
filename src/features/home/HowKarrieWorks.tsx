@@ -62,9 +62,9 @@ export function HowKarrieWorks({ headingRef, onStart }: HowKarrieWorksProps) {
 
       <section className="howto-step">
         <h3>
-          <span aria-hidden="true">⭐</span> 3. Verdien sterren en stickers
+          <span aria-hidden="true">⭐</span> 3. Verdien sterren en vriendjes
         </h3>
-        <p>Elk gevonden product levert een ster op. Verzamel stickers met jullie avonturen!</p>
+        <p>Elk gevonden product levert een ster op. Verzamel vriendjes met jullie avonturen!</p>
         <div className="howto-art" aria-hidden="true">
           <StarIcon className="howto-star" />
           <span className="sticker-slot">

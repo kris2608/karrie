@@ -39,6 +39,8 @@ const STATIC = new Set([
   "Wat heb jij goed geholpen vandaag!",
   "Ons boodschappenavontuur zit erop!",
   "Tadaa! Dat hebben we samen mooi gedaan!",
+  "Kijk, je hebt een nieuw vriendje verdiend!",
+  "Er is een nieuw vriendje voor jouw verzameling!",
   "Kijk, je hebt een nieuwe sticker verdiend!",
   "Er is een nieuwe sticker voor jouw stickerboek!",
   // Mission / play (never reveal guess answers)

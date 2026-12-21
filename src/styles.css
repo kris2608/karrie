@@ -719,6 +719,64 @@ h1, h2, p { margin: 0; }
   font-size: 1.4rem;
   font-weight: 900;
 }
+.vriendje-spotlight {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--safe-top) + var(--space-4)) calc(var(--safe-right) + var(--space-4)) calc(var(--safe-bottom) + var(--space-4)) calc(var(--safe-left) + var(--space-4));
+  background: rgba(43, 54, 64, 0.48);
+}
+.vriendje-spotlight-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  width: min(100%, 320px);
+  padding: var(--space-6) var(--space-4) var(--space-5);
+  border-radius: var(--radius-l);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+  text-align: center;
+}
+.vriendje-spotlight-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ink-soft);
+  background: transparent;
+  font-size: 1.8rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.vriendje-spotlight-play {
+  display: grid;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.vriendje-spotlight-art {
+  display: grid;
+  place-items: center;
+  width: min(240px, 68vw);
+  height: min(240px, 68vw);
+  overflow: hidden;
+  border-radius: 50%;
+  background: #fff;
+}
+.vriendje-spotlight-name {
+  font-size: 1.25rem;
+  font-weight: 900;
+}
 
 .toast {
   position: fixed;
@@ -2441,7 +2499,9 @@ a.settings-link { text-decoration: none; color: inherit; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-height: 100vh;
+  min-height: 100dvh;
   padding-top: calc(var(--safe-top) + var(--space-2));
   text-align: center;
 }
@@ -2453,21 +2513,14 @@ a.settings-link { text-decoration: none; color: inherit; }
     radial-gradient(circle at 50% 28%, #fff6c9 0, rgba(255, 246, 201, 0) 55%),
     linear-gradient(#d9f4f0, var(--paper) 60%);
 }
-.complete-stage { position: relative; display: grid; justify-items: center; }
-.complete-mascot { position: relative; z-index: 1; width: min(165px, 44vw); margin-bottom: -36px; }
-.chest-wrap { position: relative; width: min(195px, 52vw); }
-.chest { display: block; width: 100%; height: auto; overflow: visible; }
-.chest-star {
-  position: absolute;
-  top: 34%;
-  left: 50%;
-  width: 40px;
-  height: 40px;
-  margin: -20px 0 0 -20px;
+.complete-hero {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
 }
-.chest-star svg { width: 100%; height: 100%; }
+.complete-mascot { width: min(84px, 22vw); margin: 0; }
 .complete h1 {
-  font-size: var(--text-display);
+  font-size: clamp(2rem, 9vw, 2.7rem);
   font-weight: 900;
   line-height: 1;
   color: var(--orange);
@@ -2477,28 +2530,28 @@ a.settings-link { text-decoration: none; color: inherit; }
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: 1.3rem;
+  font-size: 1.15rem;
   font-weight: 800;
 }
-.stars-line svg { width: 34px; height: 34px; }
+.stars-line svg { width: 28px; height: 28px; }
 .bonus-line { margin-top: calc(var(--space-2) * -1); font-weight: 800; color: var(--teal-shade); text-align: center; }
-.stars-line strong { font-size: 1.7rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.stars-line strong { font-size: 1.45rem; font-weight: 900; font-variant-numeric: tabular-nums; }
 .sticker-prize {
   display: grid;
   justify-items: center;
   gap: var(--space-3);
-  width: min(100%, 280px);
+  width: min(100%, 340px);
   padding: var(--space-4);
   border-radius: var(--radius-l);
   background: var(--card);
   box-shadow: var(--shadow-card);
 }
 .sticker-big { width: 72px; height: 72px; }
-.sticker-scratch { width: 168px; height: 168px; }
+.sticker-scratch { width: min(248px, 70vw); height: min(248px, 70vw); }
 .scratch-card {
   position: relative;
-  width: 168px;
-  height: 168px;
+  width: min(248px, 70vw);
+  height: min(248px, 70vw);
 }
 .scratch-sticker,
 .scratch-foil {
@@ -2516,7 +2569,7 @@ a.settings-link { text-decoration: none; color: inherit; }
   touch-action: none;
   cursor: pointer;
 }
-.complete-actions { display: grid; width: min(100%, 340px); margin-top: var(--space-5); }
+.complete-actions { display: grid; width: min(100%, 340px); margin-top: auto; padding-top: var(--space-3); }
 .feedback-invite {
   display: grid;
   gap: var(--space-2);
@@ -3313,8 +3366,17 @@ a.settings-link { text-decoration: none; color: inherit; }
 @media (max-height: 680px) {
   .home { gap: var(--space-3); padding-top: calc(var(--safe-top) + var(--space-4)); }
   .home-mascot { width: min(220px, 60vw); }
-  .complete-mascot { width: min(150px, 42vw); }
-  .chest-wrap { width: min(170px, 46vw); }
+  .complete { gap: 6px; }
+  .complete-mascot { width: min(68px, 18vw); }
+  .sticker-scratch,
+  .scratch-card {
+    width: min(220px, 64vw);
+    height: min(220px, 64vw);
+  }
+  .vriendje-spotlight-art {
+    width: min(220px, 64vw);
+    height: min(220px, 64vw);
+  }
 }
 
 /* Phone on its side: product on the left, name and buttons on the right */
