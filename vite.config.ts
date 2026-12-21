@@ -91,7 +91,7 @@ export default defineConfig({
       // at a safe moment. clientsClaim then takes the open page so it can reload.
       registerType: "prompt",
       injectRegister: false,
-      includeAssets: ["favicon.svg", "apple-touch-icon.png", "pwa-192x192.png", "pwa-512x512.png", "pwa-512x512-maskable.png"],
+      includeAssets: ["favicon.svg", "apple-touch-icon.png", "pwa-192x192.png", "pwa-512x512.png", "pwa-192x192-maskable.png", "pwa-512x512-maskable.png"],
       manifest: {
         name: "Karrie",
         short_name: "Karrie",
@@ -107,6 +107,7 @@ export default defineConfig({
         icons: [
           { src: "pwa-192x192.png", sizes: "192x192", type: "image/png", purpose: "any" },
           { src: "pwa-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "pwa-192x192-maskable.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
           { src: "pwa-512x512-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
