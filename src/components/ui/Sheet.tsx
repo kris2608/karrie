@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useDragControls } from "motion/react";
-import type { FocusEvent, PointerEvent, ReactNode } from "react";
+import { useEffect, useRef, type FocusEvent, type PointerEvent, type ReactNode } from "react";
 import { sheetUp } from "../../motion/variants";
 
 const DISMISS_OFFSET = 110;
@@ -26,6 +26,12 @@ function keepFieldVisible(event: FocusEvent<HTMLDivElement>) {
 
 export function Sheet({ open, onClose, label, hideClose, children }: SheetProps) {
   const dragControls = useDragControls();
+  /** A long-press can open this sheet under a finger that is still down; lifting then must not count as a tap beside the card. */
+  const backdropPress = useRef(false);
+
+  useEffect(() => {
+    if (open) backdropPress.current = false;
+  }, [open]);
 
   function startDismissDrag(event: PointerEvent) {
     dragControls.start(event);
@@ -51,8 +57,12 @@ export function Sheet({ open, onClose, label, hideClose, children }: SheetProps)
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
+          onPointerDown={(event) => {
+            backdropPress.current = event.target === event.currentTarget;
+          }}
           onClick={(event) => {
-            if (event.target === event.currentTarget) onClose();
+            if (event.target === event.currentTarget && backdropPress.current) onClose();
+            backdropPress.current = false;
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape") onClose();

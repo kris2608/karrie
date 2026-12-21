@@ -26,7 +26,19 @@ describe("Sheet close cross", () => {
     );
     expect(screen.queryByTestId("sheet-close")).toBeNull();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    fireEvent.pointerDown(screen.getByRole("dialog"));
     fireEvent.click(screen.getByRole("dialog"));
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores a backdrop click that did not start on the backdrop", () => {
+    const onClose = vi.fn();
+    render(
+      <Sheet open onClose={onClose} label="Test" hideClose>
+        <p>Inhoud</p>
+      </Sheet>,
+    );
+    fireEvent.click(screen.getByRole("dialog"));
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
