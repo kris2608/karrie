@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { markBroken, useBroken } from "../../components/ItemArt";
+import { ArtPlaceholder, markBroken, useBroken } from "../../components/ItemArt";
 import { Karrie } from "../../components/mascot/Karrie";
 import { ProductArt } from "../../components/ProductArt";
 import { PressButton } from "../../components/ui/PressButton";
 import { productById } from "../../data/catalog";
 import { categoryLabel } from "../../domain/categories";
-import { categoryIcon } from "../../domain/categoryIcon";
-import { brandLabel } from "../../domain/customProduct";
+import { brandLabel, customProductId } from "../../domain/customProduct";
 import { nameImageLookupKey } from "../../domain/imageIdentity";
 import { customProducts } from "../../services/customProducts/client";
 import { namePhotoCredit, type NameAnswer } from "../../services/images/nameImage";
 import { useAdventure } from "../../state/AdventureContext";
+import { usePhotoUrl } from "../../storage/photos";
 import { nameImages, useNameAnswer, useNameImageStatus } from "../../storage/nameImages";
 import { newProductView, refusedBrand, wantsTidy, type Tidy } from "./newProduct";
 
@@ -18,9 +18,8 @@ export type NewProductChoice = { tidy: Tidy; answer: NameAnswer | null };
 
 type NewProductSheetProps = {
   name: string;
-  /** more: back to the search for the next product; list: on to the list. */
-  onAdd: (choice: NewProductChoice, after: "more" | "list") => void;
-  onCancel: () => void;
+  /** Adds the product and goes back to the search for the next one; "Bekijk lijstje" waits in the dock below. */
+  onAdd: (choice: NewProductChoice) => void;
 };
 
 const SLOW_MS = 5000;
@@ -39,8 +38,8 @@ function useOnline(): boolean {
 }
 
 /** The new-product counterpart of the barcode result: Karrie looks the name up first, then the parent adds it. */
-export function NewProductSheet({ name, onAdd, onCancel }: NewProductSheetProps) {
-  const { settings, adventure } = useAdventure();
+export function NewProductSheet({ name, onAdd }: NewProductSheetProps) {
+  const { settings, adventure, mine } = useAdventure();
   const key = nameImageLookupKey(name, adventure?.retailer);
   const status = useNameImageStatus(key);
   const answer = useNameAnswer(key);
@@ -87,16 +86,22 @@ export function NewProductSheet({ name, onAdd, onCancel }: NewProductSheetProps)
     return () => window.clearTimeout(timer);
   }, [searching]);
 
-  function add(after: "more" | "list") {
+  function add() {
     if (settled.current) return;
     settled.current = true;
-    onAdd({ tidy, answer }, after);
+    onAdd({ tidy, answer });
   }
 
   const picture = usable(view.photo?.imageUrl);
   const brand = view.brand ? brandLabel({ name, brand: view.brand }) : undefined;
   const category = view.category ?? "pantry";
-  const drawing = view.drawing && productById(view.drawing) ? view.drawing : categoryIcon(category);
+  /** A drawing of the bundled catalog the product really matches; never a stand-in picked from the department. */
+  const matched = view.drawing && productById(view.drawing) ? view.drawing : null;
+  /** The drawing this device already made when the same typed product was added before. */
+  const remembered = mine.find((entry) => entry.kind === "custom_generic" && entry.productId === customProductId(name));
+  const cached = usable(usePhotoUrl(remembered?.illustrationId));
+  /** Karrie draws it once the product is added, so the tile waits (grey) instead of showing a wrong picture. */
+  const drawing = !matched && !cached && !picture && (remembered?.illustration === "pending" || (tidy.status === "ok" && tidy.illustrations && !tidy.enrichment.drawing));
   const heading = searching ? "Karrie zoekt…" : view.phase === "found" ? (picture ? "Gevonden!" : "Herkend!") : view.phase === "offline" ? "Geen internet" : "Nieuw product";
 
   const footer = picture && view.photo
@@ -121,8 +126,14 @@ export function NewProductSheet({ name, onAdd, onCancel }: NewProductSheetProps)
           <span className="product-art item-photo scan-card-art">
             <img src={picture} alt="" referrerPolicy="no-referrer" onError={() => markBroken(picture)} />
           </span>
+        ) : matched ? (
+          <ProductArt id={matched} className="scan-card-art" />
+        ) : cached ? (
+          <span className="product-art item-drawing scan-card-art">
+            <img src={cached} alt="" onError={() => markBroken(cached)} />
+          </span>
         ) : (
-          <ProductArt id={drawing} className="scan-card-art" />
+          <ArtPlaceholder className="scan-card-art" pulsing={drawing} />
         )}
         <div className="scan-card-text">
           <strong>{name}</strong>
@@ -147,17 +158,9 @@ export function NewProductSheet({ name, onAdd, onCancel }: NewProductSheetProps)
       {searching && slow && <p className="sheet-note">Dit duurt soms even. Toevoegen kan nu al; Karrie zoekt dan op de achtergrond verder.</p>}
       {view.phase === "offline" && <p className="sheet-note">Toevoegen kan gewoon. Karrie zoekt de foto en de afdeling zodra er weer internet is.</p>}
       {view.phase === "plain" && <p className="sheet-note">Karrie vond er niets over. De afdeling aanpassen kan in je lijstje.</p>}
-      <PressButton variant="primary" wide data-testid="new-add" onClick={() => add("more")}>
-        Toevoegen en verder
+      <PressButton variant="primary" wide data-testid="new-add" onClick={add}>
+        Toevoegen
       </PressButton>
-      <PressButton variant="secondary" wide data-testid="new-add-list" onClick={() => add("list")}>
-        Toevoegen en naar lijstje
-      </PressButton>
-      <div className="sheet-actions scan-actions">
-        <PressButton variant="quiet" data-testid="new-cancel" onClick={onCancel}>
-          Annuleren
-        </PressButton>
-      </div>
       {footer && <p className="scan-attribution">{footer}</p>}
     </>
   );
