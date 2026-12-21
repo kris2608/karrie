@@ -2765,7 +2765,8 @@ a.settings-link { text-decoration: none; color: inherit; }
     radial-gradient(circle at 50% 28%, #fff6c9 0, rgba(255, 246, 201, 0) 55%),
     linear-gradient(#d9f4f0, var(--paper) 60%);
 }
-.complete.is-celebrate { justify-content: center; }
+.complete.is-celebrate,
+.complete.is-scratch { justify-content: center; }
 .complete-celebrate {
   display: grid;
   justify-items: center;
@@ -2789,16 +2790,35 @@ a.settings-link { text-decoration: none; color: inherit; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 14px;
   width: 100%;
   flex: 1;
 }
 .complete-hero {
   display: grid;
   justify-items: center;
-  gap: 2px;
+  gap: 6px;
 }
 .complete-mascot { width: min(84px, 22vw); margin: 0; }
+.complete-lead {
+  max-width: 18rem;
+  color: var(--ink-soft);
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.complete-count {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  color: var(--teal-shade);
+  background: var(--teal-soft);
+  font-size: 0.86rem;
+  font-weight: 900;
+}
 .complete h1 {
   font-size: clamp(2rem, 9vw, 2.7rem);
   font-weight: 900;
@@ -2821,11 +2841,22 @@ a.settings-link { text-decoration: none; color: inherit; }
   justify-items: center;
   gap: var(--space-3);
   width: min(100%, 340px);
-  padding: var(--space-4);
-  border-radius: var(--radius-l);
+  padding: 22px 20px 20px;
+  border-radius: 28px;
   background: var(--card);
   box-shadow: var(--shadow-card);
 }
+.complete-scratch-hint,
+.complete-added {
+  color: var(--ink-soft);
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+.complete-vriendje-name {
+  font-size: 1.2rem;
+  font-weight: 900;
+}
+.complete-added { color: var(--teal-shade); }
 .sticker-big { width: 72px; height: 72px; }
 .sticker-scratch { width: min(248px, 70vw); height: min(248px, 70vw); }
 .scratch-card {
@@ -2851,7 +2882,48 @@ a.settings-link { text-decoration: none; color: inherit; }
   touch-action: none;
   cursor: pointer;
 }
-.complete-actions { display: grid; width: min(100%, 340px); margin-top: auto; padding-top: var(--space-3); }
+.scratch-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  pointer-events: none;
+  color: rgba(70, 82, 94, 0.72);
+  font-size: 1.15rem;
+  font-weight: 900;
+}
+.scratch-hint-hand { width: 42px; height: 42px; }
+.complete-actions {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: min(100%, 340px);
+}
+.complete-skip {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-mute);
+  font-size: 0.98rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.complete-home {
+  color: var(--ink-soft);
+  background: #fff;
+  box-shadow:
+    0 3px 0 rgba(120, 72, 20, 0.12),
+    0 0 0 1.5px rgba(93, 106, 116, 0.18);
+}
+.complete-wait {
+  color: var(--ink-mute);
+  font-size: 0.88rem;
+  font-weight: 800;
+}
 .feedback-invite {
   display: grid;
   gap: var(--space-2);
@@ -3703,7 +3775,7 @@ a.settings-link { text-decoration: none; color: inherit; }
   .home { gap: var(--space-3); padding-top: calc(var(--safe-top) + var(--space-4)); }
   .home-mascot { width: min(220px, 60vw); }
   .complete { gap: 6px; }
-  .complete-scratch { gap: 6px; }
+  .complete-scratch { gap: 10px; }
   .complete-celebrate-mascot { width: min(200px, 54vw); }
   .complete-mascot { width: min(68px, 18vw); }
   .sticker-scratch,

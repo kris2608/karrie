@@ -10,8 +10,9 @@ import { foundCount } from "../../domain/shopQueue";
 import { starTotal } from "../../domain/scoring";
 import { resolveStickerId, stickerLabel } from "../../domain/stickers";
 import { ScratchCard } from "./ScratchCard";
+import { finishRevealCopy, finishScratchCopy } from "./finishCopy";
 import { buzz } from "../../feedback/haptics";
-import { playFanfare } from "../../feedback/sound";
+import { playFanfare, stopStickerSound } from "../../feedback/sound";
 import { softSpring } from "../../motion/variants";
 import { trackEvent } from "../../services/analytics";
 import { ensureAdventureCompleted } from "../../services/analyticsMilestones";
@@ -22,6 +23,8 @@ const STAR_AT = 0.2;
 export const CELEBRATION_MS = 1900;
 /** After the vriendje has appeared, so the child's celebration is never interrupted. */
 const FEEDBACK_AT = 1.7;
+/** Comfortable pause after the reveal sound (~2s) so toddlers can enjoy the animation. */
+export const AUTO_HOME_MS = 5_000;
 
 export function CompleteScreen() {
   const { adventure, completedAdventures, feedbackAsked, stickers, dispatch } = useAdventure();
@@ -96,9 +99,20 @@ export function CompleteScreen() {
     return () => window.clearTimeout(timer);
   }, [invite, reduced, scratchReady, stickerRevealed]);
 
+  useEffect(() => {
+    if (!stickerRevealed || invite) return;
+    const timer = window.setTimeout(() => navigate("/"), AUTO_HOME_MS);
+    return () => window.clearTimeout(timer);
+  }, [invite, navigate, stickerRevealed]);
+
+  useEffect(() => () => stopStickerSound(), []);
+
   if (!adventure || adventure.phase !== "done") return <Navigate to="/" replace />;
 
   const sticker = resolveStickerId(adventure.stickerId, stickers);
+  const scratchCopy = finishScratchCopy(stickers, completedAdventures.length);
+  const revealCopy = finishRevealCopy(stickers, completedAdventures.length);
+  const copy = stickerRevealed ? revealCopy : scratchCopy;
 
   function askFeedback() {
     dispatch({ type: "feedback-asked" });
@@ -106,6 +120,11 @@ export function CompleteScreen() {
 
   function showScratch() {
     setScratchReady(true);
+  }
+
+  function goHome() {
+    stopStickerSound();
+    navigate("/");
   }
 
   const starsLine = (
@@ -151,14 +170,23 @@ export function CompleteScreen() {
         >
           <section className="complete-hero" data-testid="complete-hero">
             <Karrie mood="complete" enter="none" className="complete-mascot" />
-            <h1>Gelukt!</h1>
-            {starsLine}
-            {bonus > 0 && <p className="bonus-line">Waarvan {bonus} extra sterren van bonusmissies!</p>}
+            <h1>{copy.title}</h1>
+            <p className="complete-lead">{copy.subtitle}</p>
+            <p className="complete-count" data-testid="complete-count">
+              {copy.pill}
+            </p>
           </section>
 
           <div className="sticker-prize" data-testid="sticker-prize">
             <ScratchCard stickerId={sticker} onRevealed={() => setStickerRevealed(true)} />
-            <p>{stickerRevealed ? <strong>{stickerLabel(sticker)}</strong> : <>Kras en kijk wie er is!</>}</p>
+            {stickerRevealed ? (
+              <>
+                <strong className="complete-vriendje-name">{stickerLabel(sticker)}</strong>
+                <p className="complete-added">{revealCopy.added}</p>
+              </>
+            ) : (
+              <p className="complete-scratch-hint">{scratchCopy.hint}</p>
+            )}
           </div>
 
           {invite && inviteReady && (
@@ -193,9 +221,18 @@ export function CompleteScreen() {
           )}
 
           <div className="complete-actions">
-            <PressButton variant="primary" size="l" wide data-testid="complete-home" onClick={() => navigate("/")}>
-              Naar het begin
-            </PressButton>
+            {stickerRevealed ? (
+              <>
+                <PressButton variant="quiet" size="m" wide className="complete-home" data-testid="complete-home" onClick={goHome}>
+                  Naar het begin
+                </PressButton>
+                <p className="complete-wait">of wacht even…</p>
+              </>
+            ) : (
+              <button type="button" className="complete-skip" data-testid="complete-skip" onClick={goHome}>
+                Overslaan
+              </button>
+            )}
           </div>
         </motion.div>
       )}
