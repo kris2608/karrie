@@ -126,3 +126,22 @@ describe("PhotoCamera shutter during barcode detection", () => {
     expect(screen.getByTestId("camera-hint").textContent).toBe("Zet één product in het kader");
   });
 });
+
+describe("PhotoCamera live scanning indicator", () => {
+  it("shows the live pill while scanning idle", () => {
+    renderCamera();
+    expect(screen.getByTestId("camera-live")).toBeTruthy();
+    expect(screen.queryByTestId("camera-scanline")).toBeNull();
+  });
+
+  it("hides the live pill when a barcode is sighted", () => {
+    renderCamera();
+    act(() => reportSighting?.(SIGHTING));
+    expect(screen.queryByTestId("camera-live")).toBeNull();
+  });
+
+  it("hides the live pill while a barcode lookup is running", () => {
+    renderCamera({ barcodeStatus: "looking" });
+    expect(screen.queryByTestId("camera-live")).toBeNull();
+  });
+});
