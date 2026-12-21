@@ -188,12 +188,12 @@ export function ProductPreviewSheet({
         {mine && onForgetMine && !forgetConfirm && (
           <button type="button" className="pp-forget" data-testid="preview-forget-mine" onClick={() => setForgetConfirm(true)}>
             <TrashIcon />
-            Verwijder uit Mijn producten
+            Product verwijderen
           </button>
         )}
         {mine && onForgetMine && forgetConfirm && (
-          <div className="pp-confirm" role="group" aria-label="Verwijderen uit Mijn producten">
-            <p>Verdwijnt uit Mijn producten op dit apparaat.</p>
+          <div className="pp-confirm" role="group" aria-label="Product verwijderen">
+            <p>Je kunt het later altijd opnieuw toevoegen.</p>
             <div className="pp-confirm-actions">
               <PressButton variant="quiet" size="s" onClick={() => setForgetConfirm(false)}>
                 Annuleren

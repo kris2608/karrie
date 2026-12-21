@@ -177,6 +177,13 @@ h1, h2, p { margin: 0; }
     0 16px 26px -10px rgba(34, 154, 76, 0.6),
     inset 0 2px 0 rgba(255, 255, 255, 0.45);
 }
+.pbtn-destructive {
+  background: linear-gradient(180deg, #f56f63, #e4574a);
+  box-shadow:
+    0 5px 0 #b93a30,
+    0 14px 24px -10px rgba(185, 58, 48, 0.6),
+    inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
 .pbtn-quiet {
   color: var(--ink-soft);
   background: rgba(255, 255, 255, 0.86);
@@ -1918,6 +1925,25 @@ a.settings-link { text-decoration: none; color: inherit; }
 .item-sheet-art { width: 112px; flex: none; }
 .item-sheet-actions { display: grid; gap: var(--space-3); }
 .pbtn-danger { color: var(--coral-shade); }
+
+/* Asking before a remembered product leaves /toevoegen */
+.forget-mine { display: grid; gap: var(--space-5); padding-top: var(--space-1); }
+.forget-mine-head { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+.forget-mine-art { flex: none; width: 64px; }
+.forget-mine-art .product-art { border-radius: 16px; overflow: hidden; }
+.forget-mine-text { display: grid; gap: var(--space-1); min-width: 0; }
+.forget-mine-text h2 {
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.15;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.forget-mine-text .sheet-note { margin: 0; }
 .item-main strong {
   display: -webkit-box;
   overflow: hidden;

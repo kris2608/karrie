@@ -23,6 +23,7 @@ import { markAppUsed } from "../install/installPrompt";
 import { PhotoFlow, type PhotoFlowHandle } from "../photo/PhotoFlow";
 import { activeSection } from "./sectionSpy";
 import { NewProductSheet, type NewProductChoice } from "./NewProductSheet";
+import { ForgetMineSheet } from "./ForgetMineSheet";
 import { ProductPreviewSheet } from "./ProductPreviewSheet";
 import { infoCorner, previewCategory, previewMine, previewName, previewPack, previewQuantity, type PreviewTarget } from "./productPreview";
 import { tileLongPress } from "./tileLongPress";
@@ -826,27 +827,15 @@ export function AddScreen() {
         onClose={() => setPreview(null)}
       />
 
-      <Sheet open={!!forgetConfirm} onClose={() => setForgetConfirm(null)} label="Uit Mijn producten verwijderen">
-        <h2 className="no-select">Verwijderen uit Mijn producten?</h2>
-        <p className="sheet-note no-select">
-          {forgetConfirm ? `${forgetConfirm.name} verdwijnt uit Mijn producten op dit apparaat.` : ""}
-        </p>
-        <div className="sheet-actions">
-          <PressButton variant="quiet" onClick={() => setForgetConfirm(null)}>
-            Annuleren
-          </PressButton>
-          <PressButton
-            variant="primary"
-            data-testid="confirm-forget-mine"
-            onClick={() => {
-              if (forgetConfirm) forgetMine(forgetConfirm);
-              setForgetConfirm(null);
-            }}
-          >
-            Verwijderen
-          </PressButton>
-        </div>
-      </Sheet>
+      <ForgetMineSheet
+        item={forgetConfirm}
+        art={forgetConfirm ? <ItemArt item={forgetConfirm} /> : undefined}
+        onCancel={() => setForgetConfirm(null)}
+        onConfirm={(entry) => {
+          forgetMine(entry);
+          setForgetConfirm(null);
+        }}
+      />
 
       <PhotoFlow
         ref={photo}
