@@ -186,6 +186,7 @@ export function ShopScreen() {
   const found = foundCount(adventure.items) - (sequence.starPending ? 1 : 0);
   const stars = starTotal(adventure.items) - sequence.starPending;
   const openItems = adventure.items.filter((item) => item.status !== "found");
+  const listHasOffer = Boolean(retailer && openItems.some((item) => offerViews.has(item.id)));
   const dragPlay = play?.kind === "drag" && (play.status === "offered" || play.status === "active");
   const colorPlay = play?.kind === "color" && (play.status === "offered" || play.status === "active");
   const canLater = openItems.length > 1 && !sequence.locked;
@@ -608,7 +609,7 @@ export function ShopScreen() {
         )}
       </Sheet>
 
-      <Sheet open={listOpen} onClose={() => setListOpen(false)} label="Nog te vinden">
+      <Sheet open={listOpen} onClose={() => setListOpen(false)} label="Nog te vinden" hideClose>
         <div className="bekijk-lijstje" data-testid="bekijk-lijstje-sheet">
           <div className="bekijk-lijstje-head">
             <h2>Nog te vinden</h2>
@@ -632,17 +633,28 @@ export function ShopScreen() {
                 aria-label="Lijst aanpassen"
                 onClick={() => navigate("/controleren")}
               >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill="none" stroke="currentColor" strokeWidth="2" />
-                <path
-                  d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill="none" stroke="currentColor" strokeWidth="2" />
+                  <path
+                    d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="round-button round-s round-quiet"
+                data-testid="sheet-close"
+                aria-label="Sluiten"
+                onClick={() => setListOpen(false)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+                </svg>
+              </button>
             </div>
           </div>
           <p className="sheet-note">Tik op wat je ziet in de winkel.</p>
@@ -670,7 +682,11 @@ export function ShopScreen() {
                       {item.quantity > 1 ? `${item.quantity}× ` : ""}
                       {heading.title}
                     </strong>
-                    {view && retailer && <OfferTag shown={view.shown} retailer={retailer} />}
+                    {listHasOffer && (
+                      <span className="bekijk-offer">
+                        {view && retailer ? <OfferTag shown={view.shown} retailer={retailer} /> : null}
+                      </span>
+                    )}
                     {item.status === "skipped" && <small>later</small>}
                   </button>
                 </li>
@@ -683,15 +699,15 @@ export function ShopScreen() {
         </div>
       </Sheet>
 
-      <Sheet open={leaveOpen} onClose={() => setLeaveOpen(false)} label="Stop met speuren">
+      <Sheet open={leaveOpen} onClose={() => setLeaveOpen(false)} label="Stop met speuren" hideClose>
         <div className="leave-shop" data-testid="leave-shop">
           <h2>Stoppen met speuren?</h2>
           <p className="sheet-note">Het lijstje blijft bewaard. Je kunt later verder.</p>
-          <PressButton variant="go" wide data-testid="leave-stay" onClick={() => setLeaveOpen(false)}>
+          <PressButton variant="secondary" wide data-testid="leave-stay" onClick={() => setLeaveOpen(false)}>
             Verder speuren
           </PressButton>
           <PressButton variant="quiet" wide data-testid="leave-home" onClick={() => navigate("/")}>
-            Naar huis
+            Naar het begin
           </PressButton>
         </div>
       </Sheet>

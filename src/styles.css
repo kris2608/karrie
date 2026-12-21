@@ -2200,9 +2200,10 @@ a.settings-link { text-decoration: none; color: inherit; }
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  min-width: 0;
 }
-.bekijk-lijstje-head h2 { margin: 0; }
-.bekijk-lijstje-tools { display: flex; align-items: center; gap: var(--space-2); }
+.bekijk-lijstje-head h2 { margin: 0; min-width: 0; }
+.bekijk-lijstje-tools { display: flex; align-items: center; gap: var(--space-2); flex: none; }
 .leave-shop { display: grid; gap: var(--space-3); }
 .leave-shop h2 { margin: 0; }
 .leave-shop .sheet-note { margin: 0; }
@@ -2214,13 +2215,18 @@ a.settings-link { text-decoration: none; color: inherit; }
   padding: 0;
   list-style: none;
 }
+.bekijk-lijstje-grid > li {
+  display: grid;
+  min-width: 0;
+}
 .bekijk-card {
-  position: relative;
   display: grid;
   justify-items: center;
+  align-content: start;
   gap: var(--space-2);
   width: 100%;
-  min-height: 132px;
+  height: 100%;
+  min-height: 148px;
   padding: var(--space-3);
   border: 0;
   border-radius: var(--radius-l);
@@ -2234,13 +2240,18 @@ a.settings-link { text-decoration: none; color: inherit; }
 .bekijk-card strong { text-align: center; font-weight: 900; font-size: 0.95rem; }
 .bekijk-card small { color: var(--ink-soft); }
 .bekijk-card.is-active { box-shadow: inset 0 0 0 3px var(--teal, #1aa6a0), var(--shadow-card); }
+.bekijk-offer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 1.45rem;
+}
 .bekijk-card .offer-tag {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 1;
+  position: static;
+  justify-self: center;
   white-space: nowrap;
-  max-width: none;
+  max-width: 100%;
 }
 .progress {
   position: relative;
