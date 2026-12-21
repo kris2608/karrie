@@ -1,4 +1,4 @@
-import { productById } from "../data/catalog";
+import { artIdOf, productById } from "../data/catalog";
 import { SHARE_URL } from "./share";
 import { isCategoryId } from "./categories";
 import { canonicalEan } from "./ean";
@@ -179,7 +179,8 @@ export function normalizeSharedImageChoice<T extends ShareImageFields>(item: T):
 export function toImportSavedItems(list: SharedListV1): SavedItem[] {
   return list.items.map((item) => {
     const productId = item.productId ?? `shared:${item.category}:${item.name.toLowerCase()}`;
-    const icon = item.icon ?? (productById(productId)?.illustration ?? productById(productId)?.id) ?? "unknown";
+    const catalogProduct = productById(productId);
+    const icon = item.icon ?? (catalogProduct ? artIdOf(catalogProduct) : "unknown");
     const ean = item.ean ? canonicalEan(item.ean) ?? item.ean : undefined;
     const brand = item.brand?.trim() || undefined;
     const commercial = Boolean(ean || brand);

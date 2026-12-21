@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { productById } from "../data/catalog";
+import { isBundledCatalogId, productById } from "../data/catalog";
 import { categoryLabelShort } from "../domain/categories";
 import { CATEGORY_EMOJI, CATEGORY_TINT } from "../domain/categoryTint";
 import { trackEvent } from "../services/analytics";
@@ -172,5 +172,6 @@ export function ItemArt({ item, className }: { item: ArtItem; className?: string
     );
   }
   if ((tile || pending) && item.category) return <FallbackTile category={item.category} className={className} pending={pending} />;
-  return <ProductArt id={item.icon} className={className} />;
+  const stockId = item.productId && isBundledCatalogId(item.productId) ? item.productId : item.icon;
+  return <ProductArt id={stockId} className={className} />;
 }

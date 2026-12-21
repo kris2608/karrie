@@ -73,6 +73,7 @@ describe("catalog sync merge", () => {
 
   it("artIdOf falls back to the product id", () => {
     expect(artIdOf({ id: "melk" })).toBe("melk");
+    expect(artIdOf({ id: "ham" })).toBe("ham");
     expect(artIdOf({ id: "x", illustration: "melk" })).toBe("melk");
     expect(bundledCount()).toBeGreaterThan(50);
   });

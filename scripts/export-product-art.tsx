@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ART } from "../src/components/art";
-import { ProductArt } from "../src/components/ProductArt";
+import { StockProductArt } from "../src/components/ProductArt";
 
 const out = join(process.cwd(), "exports", "product-art");
 mkdirSync(out, { recursive: true });
@@ -18,7 +18,7 @@ const ids = Object.keys(ART).sort((a, b) => a.localeCompare(b, "nl"));
 const cards: string[] = [];
 
 for (const id of ids) {
-  const markup = renderToStaticMarkup(createElement(ProductArt, { id }));
+  const markup = renderToStaticMarkup(createElement(StockProductArt, { id }));
   const svg = markup.includes("xmlns=")
     ? markup
     : markup.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ');

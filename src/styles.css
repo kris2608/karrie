@@ -2404,6 +2404,7 @@ a.settings-link { text-decoration: none; color: inherit; }
 /* A generated Karrie drawing sits where the line drawing would, without the photo frame. */
 .item-drawing { display: grid; place-items: center; aspect-ratio: 1; }
 .item-drawing img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; pointer-events: none; }
+.catalog-art img { object-fit: contain; }
 
 /* Camera (the former barcode scanner screen) */
 

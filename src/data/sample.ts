@@ -1,3 +1,4 @@
+import { artIdOf } from "./catalog";
 import { DEFAULT_CATEGORY_ORDER } from "../domain/categories";
 import { houseBrandRetailer } from "../domain/retailers";
 import { normalizeSharedImageChoice } from "../domain/shareList";
@@ -149,7 +150,7 @@ export function createItem(product: Product, quantity = 1): AdventureItem {
     id: crypto.randomUUID(),
     productId: product.id,
     name: product.name,
-    icon: product.illustration ?? product.id,
+    icon: artIdOf(product),
     category: product.category,
     quantity: Math.max(1, Math.min(24, quantity)),
     status: "pending",

@@ -114,12 +114,26 @@ export function productById(id: string): Product | undefined {
   return products.find((product) => product.id === id);
 }
 
-/** Drawing id for a product: shared catalog rows may point at a bundled illustration. */
-export function artIdOf(product: Pick<Product, "id" | "illustration">): string {
-  return product.illustration ?? product.id;
+const BUNDLED_IDS = new Set(products.map((entry) => entry.id));
+
+/** True for the 102 built-in catalog products that ship a static Row A WebP. */
+export function isBundledCatalogId(id: string): boolean {
+  return BUNDLED_IDS.has(id);
 }
 
-const BUNDLED_IDS = new Set(products.map((entry) => entry.id));
+/** Public URL of a built-in catalog WebP, or undefined when this id has no bundled icon. */
+export function catalogIconSrc(id: string): string | undefined {
+  return BUNDLED_IDS.has(id) ? `/icons/catalog/${id}.webp` : undefined;
+}
+
+/**
+ * Drawing id for a product: bundled rows use their own catalog icon.
+ * Shared catalog rows may point at a bundled illustration.
+ */
+export function artIdOf(product: Pick<Product, "id" | "illustration">): string {
+  if (BUNDLED_IDS.has(product.id)) return product.id;
+  return product.illustration ?? product.id;
+}
 
 export type SharedCatalogProduct = {
   id: string;
