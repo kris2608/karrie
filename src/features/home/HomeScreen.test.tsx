@@ -42,7 +42,9 @@ let state: {
 vi.mock("../../state/AdventureContext", () => ({
   useAdventure: () => ({ ...state, dispatch }),
 }));
-vi.mock("../../components/ItemArt", () => ({ ItemArt: () => <span /> }));
+vi.mock("../../components/ItemArt", () => ({
+  ItemArt: ({ item }: { item: { id: string } }) => <span data-testid={`resume-art-${item.id}`} />,
+}));
 vi.mock("../../components/mascot/Karrie", () => ({ Karrie: () => <div /> }));
 vi.mock("../../components/scenery/HomeScene", () => ({ HomeScene: () => null }));
 vi.mock("../install/InstallCard", () => ({ InstallCard: () => null }));
@@ -128,7 +130,54 @@ describe("HomeScreen", () => {
     expect(screen.getByText("Controleren")).toBeTruthy();
   });
 
-  it("keeps Verder speuren as the shopping resume action", () => {
+  it("shows the active-list card for a paused hunt with remaining count and both actions", () => {
+    state = {
+      adventure: {
+        ...draftAdventure,
+        phase: "shopping",
+        categoryOrder: ["dairy", "bakery", "produce"],
+        items: [
+          { ...draftAdventure.items[0], id: "found-1", status: "found" },
+          { id: "open-1", productId: "brood", name: "Brood", icon: "brood", category: "bakery", quantity: 1, status: "pending" },
+          { id: "open-2", productId: "banaan", name: "Banaan", icon: "banaan", category: "produce", quantity: 1, status: "pending" },
+          { id: "open-3", productId: "appel", name: "Appel", icon: "appel", category: "produce", quantity: 1, status: "skipped" },
+          { id: "open-4", productId: "peer", name: "Peer", icon: "peer", category: "produce", quantity: 1, status: "pending" },
+        ],
+      },
+      stickers: [],
+      saved: [],
+      mine: [],
+      completedAdventures: [],
+      settings: { ...defaultSettings, voiceOptInSeen: true },
+    };
+    renderHome();
+
+    const card = screen.getByTestId("home-resume-card");
+    const view = screen.getByTestId("view-list");
+    const resume = screen.getByTestId("resume-adventure");
+
+    expect(card.getAttribute("aria-label")).toBe("Je lijstje");
+    expect(card.textContent).toContain("Zaterdag");
+    expect(card.textContent).toContain("4 nog te vinden");
+    expect(screen.getByTestId("resume-art-open-1")).toBeTruthy();
+    expect(screen.getByTestId("resume-art-open-2")).toBeTruthy();
+    expect(screen.getByTestId("resume-art-open-3")).toBeTruthy();
+    expect(screen.queryByTestId("resume-art-found-1")).toBeNull();
+    expect(screen.queryByTestId("resume-art-open-4")).toBeNull();
+    expect(view.textContent).toContain("Bekijk lijstje");
+    expect(view.className).toContain("home-resume-add");
+    expect(view.className).toContain("pbtn-quiet");
+    expect(resume.textContent).toBe("Verder speuren");
+    expect(resume.className).toContain("pbtn-primary");
+    expect(card.contains(view)).toBe(true);
+    expect(card.contains(resume)).toBe(true);
+    expect(view.compareDocumentPosition(resume) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText("Lijstje aanvullen")).toBeNull();
+    expect(screen.queryByTestId("start-from-home")).toBeNull();
+    expect(screen.getByTestId("new-adventure").textContent).toMatch(/Nieuw lijstje/);
+  });
+
+  it("opens the active list from Bekijk lijstje during a paused hunt", () => {
     state = {
       adventure: { ...draftAdventure, phase: "shopping" },
       stickers: [],
@@ -138,8 +187,21 @@ describe("HomeScreen", () => {
       settings: { ...defaultSettings, voiceOptInSeen: true },
     };
     renderHome();
-    expect(screen.getByTestId("resume-adventure").textContent).toBe("Verder speuren");
-    expect(screen.queryByText("Lijstje aanvullen")).toBeNull();
-    expect(screen.queryByTestId("home-resume-card")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Bekijk lijstje" }));
+    expect(screen.getByText("Controleren")).toBeTruthy();
+  });
+
+  it("resumes the hunt from Verder speuren on the paused-hunt card", () => {
+    state = {
+      adventure: { ...draftAdventure, phase: "shopping" },
+      stickers: [],
+      saved: [],
+      mine: [],
+      completedAdventures: [],
+      settings: { ...defaultSettings, voiceOptInSeen: true },
+    };
+    renderHome();
+    fireEvent.click(screen.getByTestId("resume-adventure"));
+    expect(screen.getByText("Winkel")).toBeTruthy();
   });
 });

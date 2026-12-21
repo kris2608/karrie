@@ -140,6 +140,11 @@ export function HomeScreen() {
 
   const shopping = adventure?.phase === "shopping";
   const draft = adventure?.phase === "draft" && adventure.items.length > 0;
+  const remainingItems = adventure?.items.filter((item) => item.status !== "found") ?? [];
+  const remainingCount = remainingItems.length;
+  const resumeArt = shopping
+    ? (remainingItems.length > 0 ? remainingItems : adventure?.items ?? []).slice(0, 3)
+    : (adventure?.items.slice(0, 3) ?? []);
 
   function resumeAdventure() {
     if (!adventure) return;
@@ -148,6 +153,10 @@ export function HomeScreen() {
       `resume:${adventure.id}:${shopping ? "shopping" : "draft"}`,
     );
     navigate(shopping ? "/winkel" : "/controleren");
+  }
+
+  function viewActiveList() {
+    navigate("/controleren");
   }
 
   return (
@@ -235,35 +244,46 @@ export function HomeScreen() {
           animate={{ y: 0, opacity: 1 }}
           transition={{ ...softSpring, delay: 0.55 }}
         >
-          {shopping ? (
-            <PressButton variant="primary" size="l" wide data-testid="resume-adventure" onClick={resumeAdventure}>
-              Verder speuren
-            </PressButton>
-          ) : null}
-          {draft && !shopping && adventure && (
+          {(shopping || draft) && adventure && (
             <section className="home-resume" data-testid="home-resume-card" aria-label="Je lijstje">
               <div className="home-resume-head">
                 <span className="home-resume-art" aria-hidden="true">
-                  {adventure.items.slice(0, 3).map((item) => (
+                  {resumeArt.map((item) => (
                     <ItemArt key={item.id} item={item} />
                   ))}
                 </span>
                 <span className="home-resume-text">
                   <strong>{listName(adventure) ?? adventure.name}</strong>
                   <small>
-                    {adventure.items.length} {adventure.items.length === 1 ? "product" : "producten"}
+                    {shopping
+                      ? `${remainingCount} nog te vinden`
+                      : `${adventure.items.length} ${adventure.items.length === 1 ? "product" : "producten"}`}
                   </small>
                 </span>
               </div>
-              <PressButton variant="quiet" size="l" wide className="home-resume-add" data-testid="resume-adventure" onClick={resumeAdventure}>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 6v12M6 12h12" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
-                </svg>
-                Lijstje aanvullen
-              </PressButton>
-              <PressButton variant="primary" size="l" wide data-testid="start-from-home" onClick={() => hunt.start()}>
-                Start speurtocht
-              </PressButton>
+              {shopping ? (
+                <>
+                  <PressButton variant="quiet" size="l" wide className="home-resume-add" data-testid="view-list" onClick={viewActiveList}>
+                    <ListIcon />
+                    Bekijk lijstje
+                  </PressButton>
+                  <PressButton variant="primary" size="l" wide data-testid="resume-adventure" onClick={resumeAdventure}>
+                    Verder speuren
+                  </PressButton>
+                </>
+              ) : (
+                <>
+                  <PressButton variant="quiet" size="l" wide className="home-resume-add" data-testid="resume-adventure" onClick={resumeAdventure}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 6v12M6 12h12" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+                    </svg>
+                    Lijstje aanvullen
+                  </PressButton>
+                  <PressButton variant="primary" size="l" wide data-testid="start-from-home" onClick={() => hunt.start()}>
+                    Start speurtocht
+                  </PressButton>
+                </>
+              )}
             </section>
           )}
           {shopping || draft ? (
@@ -471,6 +491,15 @@ export function HomeScreen() {
 
       <ListsSheet open={listsOpen} onClose={() => setListsOpen(false)} />
     </main>
+  );
+}
+
+function ListIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="5" y="3.5" width="14" height="17" rx="3" fill="none" stroke="currentColor" strokeWidth="2.4" />
+      <path d="M9 9h6M9 13h6M9 17h3" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
   );
 }
 
