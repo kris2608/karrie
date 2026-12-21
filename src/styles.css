@@ -3176,6 +3176,10 @@ a.settings-link { text-decoration: none; color: inherit; }
   filter: none;
   overflow: hidden;
 }
+.fallback-tile.drawing-pending { animation: drawing-pulse 1.4s ease-in-out infinite; }
+@keyframes drawing-pulse {
+  50% { transform: scale(0.97); filter: saturate(0.85); }
+}
 .fallback-emoji { font-size: 54cqw; line-height: 1; }
 .fallback-word { display: none; font-weight: 900; color: var(--ink); line-height: 1; }
 .stage-art .fallback-tile, .item-sheet-art.fallback-tile { gap: 4cqw; }

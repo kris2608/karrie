@@ -135,7 +135,11 @@ services:
       - key: BRAVE_SEARCH_API_KEY
         sync: false
       - key: OPENAI_VISION_MODEL
-        value: gpt-5.4-mini
+        value: gpt-6.1-terra
+      - key: OPENAI_PRODUCT_MODEL
+        value: gpt-6.1-terra
+      - key: OPENAI_IMAGE_MODEL
+        value: gpt-image-2.6-flare
       - key: OPENAI_IMAGE_DETAIL
         value: auto
       - key: OPENAI_REASONING_EFFORT

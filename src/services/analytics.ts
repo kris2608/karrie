@@ -41,7 +41,7 @@ export type AnalyticsEvent =
   | { name: "adventure_started"; data: { item_count: number; mode?: "practice"; utm_source?: string; utm_medium?: string; utm_campaign?: string } }
   | { name: "adventure_first_item_found"; data: { item_count: number } }
   | { name: "adventure_start_clicked"; data: { from: "review" | "lists" | "home" } }
-  | { name: "product_image_shown"; data: { kind: "photo" | "drawing" | "tile" | "stock_drawing" } }
+  | { name: "product_image_shown"; data: { kind: "photo" | "drawing" | "tile" | "stock_drawing" | "pending" } }
   | { name: "adventure_resumed"; data: { phase: "draft" | "shopping" } }
   | { name: "adventure_completed"; data: { item_count: number; completed_missions: number } }
   | { name: "bonus_offered"; data: { kind: BonusKind } }

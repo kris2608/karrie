@@ -24,7 +24,10 @@ const WALNUTS: RawNormalized = {
   category: "pantry",
   subcategory: "Noten",
   isGeneric: true,
+  drawingFit: "none",
   closestDrawing: "none",
+  englishName: "walnuts",
+  visualDescription: "a small pile of shelled walnut halves",
   confidence: "high",
 };
 
@@ -64,7 +67,9 @@ describe("normalize request", () => {
     const schema = body.text.format.schema as Strict;
     expect(schema.additionalProperties).toBe(false);
     expect([...schema.required].sort()).toEqual(Object.keys(schema.properties).sort());
-    expect(Object.keys(schema.properties)).toEqual(expect.arrayContaining(["canonicalName", "displayName", "singularName", "pluralName", "category", "subcategory", "isGeneric", "childFriendlyLabel", "confidence"]));
+    expect(Object.keys(schema.properties)).toEqual(
+      expect.arrayContaining(["canonicalName", "displayName", "singularName", "pluralName", "category", "subcategory", "isGeneric", "childFriendlyLabel", "confidence", "drawingFit", "englishName", "visualDescription"]),
+    );
     expect(Object.keys(schema.properties).join(" ")).not.toMatch(/ean|barcode|brand|nutri|kcal|sugar/i);
     expect(body.input).toBe("Product: Walnoten");
   });
@@ -78,11 +83,47 @@ describe("guardNormalized", () => {
       singularName: "walnoot",
       pluralName: "walnoten",
       childFriendlyLabel: "nootjes",
+      englishName: "walnuts",
+      visualDescription: "a small pile of shelled walnut halves",
       category: "pantry",
       subcategory: "noten",
       closestDrawing: null,
+      drawingFit: "none",
       confidence: "high",
     });
+  });
+
+  it("keeps a catalog drawing only when the fit is exact, never a lookalike", () => {
+    expect(guardNormalized({ ...WALNUTS, drawingFit: "exact", closestDrawing: "noten" }, "walnoten")?.closestDrawing).toBe("noten");
+    expect(guardNormalized({ ...WALNUTS, drawingFit: "close", closestDrawing: "noten" }, "walnoten")?.closestDrawing).toBeNull();
+    const bosui: RawNormalized = {
+      ...WALNUTS,
+      canonicalName: "bosui",
+      displayName: "Bosui",
+      singularName: "bosui",
+      pluralName: "bosui",
+      childFriendlyLabel: "bosui",
+      englishName: "spring onions",
+      visualDescription: "a bunch of long green spring onions with white bulbs",
+      category: "pantry",
+      drawingFit: "exact",
+      closestDrawing: "ui",
+    };
+    expect(guardNormalized(bosui, "bosui")).toMatchObject({ category: "produce", closestDrawing: null, englishName: "spring onions" });
+    const milk: RawNormalized = {
+      ...WALNUTS,
+      canonicalName: "chocolademelk",
+      displayName: "Chocolademelk",
+      singularName: "chocolademelk",
+      pluralName: "chocolademelk",
+      childFriendlyLabel: "chocolademelk",
+      englishName: "chocolate milk",
+      visualDescription: "a gable-top carton",
+      category: "drinks",
+      drawingFit: "close",
+      closestDrawing: "sinaasappelsap",
+    };
+    expect(guardNormalized(milk, "chocolademelk")).toMatchObject({ category: "dairy", closestDrawing: null });
   });
 
   it("refuses phrases, brands, low confidence and a different product", () => {
@@ -165,11 +206,12 @@ describe("candidate store", () => {
 describe("illustrations", () => {
   it("asks for a small transparent Karrie-style drawing, never a photo", () => {
     const candidate = createCandidateStore().record(PRODUCT, "walnoten", "search", "ip")!;
-    const body = illustrationRequest({ model: "gpt-image-1", imageUsd: 0.011 }, candidate);
-    expect(body).toMatchObject({ model: "gpt-image-1", n: 1, size: "1024x1024", quality: "low", background: "transparent", output_format: "webp" });
+    const body = illustrationRequest({ model: "gpt-image-2.6-flare", imageUsd: 0.026 }, candidate);
+    expect(body).toMatchObject({ model: "gpt-image-2.6-flare", n: 1, size: "1024x1024", quality: "low", background: "transparent", output_format: "png" });
     const prompt = illustrationPrompt(candidate);
-    expect(prompt).toMatch(/Walnoten/);
-    expect(prompt).toMatch(/Not photo-realistic/);
+    expect(prompt).toMatch(/walnuts/);
+    expect(prompt).toMatch(/sticker illustration for a children's shopping game/);
+    expect(prompt).toMatch(/never black/);
     expect(prompt).toMatch(/no brand/);
   });
 });
@@ -227,7 +269,18 @@ describe("product routes", () => {
     expect(await first.json()).toEqual({
       status: "ok",
       illustrations: false,
-      product: { canonicalName: "walnoot", displayName: "Walnoten", singularName: "walnoot", pluralName: "walnoten", childFriendlyLabel: "nootjes", category: "pantry", subcategory: "noten", closestDrawing: null },
+      product: {
+        canonicalName: "walnoot",
+        displayName: "Walnoten",
+        singularName: "walnoot",
+        pluralName: "walnoten",
+        childFriendlyLabel: "nootjes",
+        category: "pantry",
+        subcategory: "noten",
+        closestDrawing: null,
+        englishName: "walnuts",
+        visualDescription: "a small pile of shelled walnut halves",
+      },
     });
     const second = await call("/api/products/normalize", { name: "Walnoot" }, {}, "10.0.0.2");
     expect((await second.json()).product.displayName).toBe("Walnoten");
@@ -302,7 +355,7 @@ describe("product routes", () => {
           },
         },
       },
-      { model: "gpt-image-1", imageUsd: 0.011 },
+      { model: "gpt-image-2.6-flare", imageUsd: 0.026 },
     );
     const limits = createLimits({ ...LIMITS, inputUsdPerMTok: 0, cachedInputUsdPerMTok: 0, outputUsdPerMTok: 0 });
     const { call, deps } = await start({ illustrations: { illustrator, limits } });
@@ -310,22 +363,22 @@ describe("product routes", () => {
     const normalized = await (await call("/api/products/normalize", { name: "walnoten" })).json();
     expect(normalized.illustrations).toBe(true);
     const first = await call("/api/products/illustration", { name: "walnoten" });
-    expect(await first.json()).toEqual({ status: "ok", image: "data:image/webp;base64,UklGRg==" });
+    expect(await first.json()).toMatchObject({ status: "ok", image: "data:image/png;base64,UklGRg==" });
     const second = await call("/api/products/illustration", { name: "walnoot" }, {}, "10.0.0.9");
-    expect((await second.json()).image).toBe("data:image/webp;base64,UklGRg==");
+    expect((await second.json()).image).toBe("data:image/png;base64,UklGRg==");
     expect(generated).toBe(1);
-    expect(limits.stats().today.costUsd).toBeCloseTo(0.011);
-    expect(deps.candidates.list()[0].illustration).toMatch(/^memory:/);
+    expect(limits.stats().today.costUsd).toBeCloseTo(0.026);
+    expect(deps.candidates.list()[0].illustration).toMatch(/^pg:/);
     expect(JSON.stringify(logs)).not.toContain("UklGRg");
   });
 
   it("stops drawing at the daily budget", async () => {
-    const illustrator = createIllustrator({ images: { generate: async () => ({ data: [{ b64_json: "AAAA" }] }) } }, { model: "gpt-image-1", imageUsd: 0.6 });
+    const illustrator = createIllustrator({ images: { generate: async () => ({ data: [{ b64_json: "AAAA" }] }) } }, { model: "gpt-image-2.6-flare", imageUsd: 0.6 });
     const limits = createLimits({ ...LIMITS, dailyBudgetUsd: 1, inputUsdPerMTok: 0, cachedInputUsdPerMTok: 0, outputUsdPerMTok: 0 });
     const candidates = createCandidateStore();
     for (const name of ["walnoten", "komijn", "rozijnen"]) {
       const key = singularKey(name);
-      candidates.record({ ...PRODUCT, canonicalName: key, displayName: customName(name)!, singularName: key, pluralName: key }, name, "search", "ip");
+      candidates.record({ ...PRODUCT, canonicalName: key, displayName: customName(name)!, singularName: key, pluralName: key, closestDrawing: null }, name, "search", "ip");
     }
     const { call } = await start({ candidates, illustrations: { illustrator, limits } });
     expect((await call("/api/products/illustration", { name: "walnoten" })).status).toBe(200);

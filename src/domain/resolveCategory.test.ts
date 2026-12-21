@@ -20,4 +20,12 @@ describe("resolveCategory", () => {
     expect(categoryFromName("Rum Rozijnen vla")).toBe("dairy");
     expect(categoryFromTags(["en:spreads", "en:peanut-butters"])).toBeUndefined();
   });
+
+  it("places Dutch supermarket staples in the right aisle", () => {
+    expect(categoryFromName("Bosui")).toBe("produce");
+    expect(categoryFromName("Dragon")).toBe("produce");
+    expect(categoryFromName("Chocolademelk")).toBe("dairy");
+    expect(categoryFromName("Houdbare melk")).toBe("pantry");
+    expect(categoryFromName("Houdbare halfvolle melk")).toBe("pantry");
+  });
 });

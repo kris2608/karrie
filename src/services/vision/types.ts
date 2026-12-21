@@ -45,6 +45,7 @@ export type RecognizedProduct = {
   packageSize: string | null;
   category: ShopSection | null;
   subcategory: string | null;
+  visualDescription?: string | null;
   ean: string | null;
   visibleNutriScore: string | null;
   visibleClaims: string[];
@@ -68,6 +69,7 @@ export type VisualCandidate = {
   packageSize: string | null;
   category: ShopSection | null;
   subcategory: string | null;
+  visualDescription?: string | null;
   /** Hint only — never used as pack.ean without exact-identity confirmation. */
   ean: string | null;
   inferredFields: string[];
@@ -171,6 +173,7 @@ export function productFromCandidate(candidate: VisualCandidate): RecognizedProd
     packageSize: candidate.packageSize,
     category: candidate.category,
     subcategory: candidate.subcategory,
+    visualDescription: candidate.visualDescription ?? null,
     ean: candidate.ean,
     visibleNutriScore: null,
     visibleClaims: [],

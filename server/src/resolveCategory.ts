@@ -47,7 +47,10 @@ const TAG_CATEGORY: [RegExp, ProductCategory][] = [
   [/^en:(non-food-products|household-products|cleaning-products|detergents)$/, "household"],
 ];
 
-const DAIRY_NAME = /\b(vla|yoghurt|yogurt|kwark|karnemelk|slagroom|drinkyoghurt|roomkaas|eieren|boter)\b/i;
+const SHELF_STABLE_MILK = /\b(houdbare(?:\s+\w+){0,3}\s+melk|langhoudbare(?:\s+\w+){0,2}\s+melk|houdbare chocolademelk)\b/i;
+const CHOCOLATE_MILK = /\b(chocolademelk|chocolade melk|chocomelk|chocomelken)\b/i;
+const FRESH_HERB = /\b(dragon|bosui|bosuien|bieslook|peterselie|koriander|basilicum|dille|verse munt)\b/i;
+const DAIRY_NAME = /\b(vla|yoghurt|yogurt|kwark|karnemelk|slagroom|drinkyoghurt|roomkaas|eieren|boter|chocolademelk|verse melk)\b/i;
 const DELI_NAME = /\b(kaas|kaasplakken|ham|salami|kipfilet|vleeswaren|filet\s*americain|boterhamworst)\b/i;
 const SNACK_NAME = /\b(chips|snoep|chocolade(?!\s*pasta)|chocoladereep|zoutjes|koekjes|drop|winegums)\b/i;
 const BREAKFAST_NAME = /\b(ontbijtkoek|peperkoek|hagelslag|pindakaas|chocopasta|chocoladepasta|jam|honing)\b/i;
@@ -86,6 +89,9 @@ export function resolveCategory({ tags, name }: ResolveCategoryInput): ProductCa
   }
   if (name) {
     if (BABY_FOOD_NAME.test(name)) return "pantry";
+    if (SHELF_STABLE_MILK.test(name)) return "pantry";
+    if (CHOCOLATE_MILK.test(name)) return "dairy";
+    if (FRESH_HERB.test(name)) return "produce";
     if (DRINK_NAME.test(name)) return "drinks";
     if (BREAKFAST_NAME.test(name)) return "breakfast";
     if (DELI_NAME.test(name)) return "deli";

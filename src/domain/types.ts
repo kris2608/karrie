@@ -68,6 +68,8 @@ export type Recognition = {
   specific?: boolean;
   confidence: Confidence;
   inferred?: string[];
+  /** Packaging silhouette and colours from the photo, without brand or logo. */
+  visualDescription?: string;
 };
 
 /** Legacy barcode-scan result on lists from before the scanner was removed. */

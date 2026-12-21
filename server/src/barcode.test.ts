@@ -35,7 +35,7 @@ function webResponse(answer: Record<string, unknown>, urls: string[] = ["https:/
   return {
     output: [
       { type: "web_search_call", action: { type: "search", query: `"${OTHER}"` }, results: urls.map((url) => ({ url, title: "Pindakaas" })) },
-      { type: "message", content: [{ type: "output_text", text: JSON.stringify({ found: true, name: null, brand: null, variant: null, quantity: null, sourceUrl: null, ...answer }) }] },
+      { type: "message", content: [{ type: "output_text", text: JSON.stringify({ found: true, name: null, brand: null, variant: null, quantity: null, visualDescription: null, sourceUrl: null, ...answer }) }] },
     ],
     usage: { input_tokens: 5000, output_tokens: 80 },
   };
@@ -115,7 +115,7 @@ describe("Open Food Facts records", () => {
 });
 
 describe("web page check", () => {
-  const answer = { found: true, name: "Pindakaas Naturel", brand: "Jumbo", variant: "Extra crunchy", quantity: "350 g", sourceUrl: null };
+  const answer = { found: true, name: "Pindakaas Naturel", brand: "Jumbo", variant: "Extra crunchy", quantity: "350 g", visualDescription: null, sourceUrl: null };
 
   it("needs the barcode and the name on the page and drops details the page does not show", () => {
     expect(checkWebPage(OTHER, SHOP_HTML, answer)).toEqual({ name: "Pindakaas Naturel", brand: "Jumbo", quantity: "350 g" });

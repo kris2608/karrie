@@ -14,7 +14,9 @@ import type { Catalog } from "./catalog/types.js";
 import { migrate } from "./db/migrate.js";
 import { createSharedListStore, disabledSharedListStore } from "./sharedLists.js";
 import { createHealthierAssessor, createHealthierCache } from "./healthier.js";
-import { createIllustrator } from "./illustration.js";
+import { createIllustrator, illustrationsWanted } from "./illustration.js";
+import { createMemoryIllustrationStore, createPgIllustrationStore } from "./illustrationStore.js";
+import { repairBrokenCandidates } from "./repairCandidates.js";
 import { normalizeProduct } from "./normalize.js";
 import { createImageDiscovery } from "./images.js";
 import { createLimits } from "./limits.js";
@@ -46,7 +48,7 @@ function pick<T extends string>(name: string, options: readonly T[], fallback: T
 }
 
 const config: RecognizeConfig = {
-  model: env.OPENAI_VISION_MODEL || "gpt-5.4-mini",
+  model: env.OPENAI_VISION_MODEL || "gpt-6.1-terra",
   detail: pick("OPENAI_IMAGE_DETAIL", ["low", "high", "auto"] as const, "auto"),
   reasoningEffort: env.OPENAI_REASONING_EFFORT === "default" ? null : pick("OPENAI_REASONING_EFFORT", ["none", "low", "medium", "high"] as const, "low"),
   // Multi-candidate vision replies need more room than the old single-product schema.
@@ -191,7 +193,13 @@ const candidates = createCandidateStore({
 });
 await candidates.load();
 
-/** Paid per picture; off unless ILLUSTRATIONS_ENABLED is "true". See DEPLOYMENT.md for the costs. */
+const illustrationStore = pgPool ? createPgIllustrationStore(pgPool) : createMemoryIllustrationStore();
+{
+  const repaired = await repairBrokenCandidates(candidates, illustrationStore).catch(() => []);
+  if (repaired.length) console.log(JSON.stringify({ event: "candidates-repaired", keys: repaired }));
+}
+
+/** Paid per picture; on whenever OPENAI_API_KEY is set, unless ILLUSTRATIONS_ENABLED is false or 0. */
 const illustrationLimits = createLimits({
   perIpPerHour: number("ILLUSTRATION_LIMIT_PER_IP_HOUR", 5),
   perIpPerDay: number("ILLUSTRATION_LIMIT_PER_IP_DAY", 10),
@@ -201,10 +209,14 @@ const illustrationLimits = createLimits({
   cachedInputUsdPerMTok: 0,
   outputUsdPerMTok: 0,
 });
-const illustrator =
-  client && env.ILLUSTRATIONS_ENABLED === "true"
-    ? createIllustrator(client, { model: env.ILLUSTRATION_MODEL || "gpt-image-1", imageUsd: number("PRICE_ILLUSTRATION", 0.011) })
-    : null;
+const illustrator = illustrationsWanted(env.ILLUSTRATIONS_ENABLED, Boolean(client))
+  ? createIllustrator(client!, {
+      model: env.OPENAI_IMAGE_MODEL || env.ILLUSTRATION_MODEL || "gpt-image-2.6-flare",
+      imageUsd: number("PRICE_ILLUSTRATION", 0.026),
+      maxConcurrent: number("ILLUSTRATION_MAX_CONCURRENT", 2),
+      store: illustrationStore,
+    })
+  : null;
 
 const shareLimits = createLimits({
   perIpPerHour: number("SHARE_LIMIT_PER_IP_HOUR", 10),
@@ -299,7 +311,8 @@ const handler = createHandler({
   storeImages: storeImageLookup ? { lookup: storeImageLookup, limits: offerLimits } : undefined,
   nameImages,
   products: {
-    normalize: (name) => normalizeProduct(client!, { model: env.OPENAI_PRODUCT_MODEL || config.model, maxOutputTokens: number("PRODUCT_MAX_OUTPUT_TOKENS", 600) }, name),
+    normalize: (name) =>
+      normalizeProduct(client!, { model: env.OPENAI_PRODUCT_MODEL || "gpt-6.1-terra", maxOutputTokens: number("PRODUCT_MAX_OUTPUT_TOKENS", 900) }, name),
     candidates,
     limits: productLimits,
     illustrations: illustrator ? { illustrator, limits: illustrationLimits } : undefined,
@@ -316,7 +329,7 @@ const handler = createHandler({
     ? {
         assess: createHealthierAssessor({
           client,
-          model: env.OPENAI_PRODUCT_MODEL || config.model,
+          model: env.OPENAI_PRODUCT_MODEL || "gpt-6.1-terra",
           cache: createHealthierCache(pgPool),
         }).assess,
         limits: healthierLimits,

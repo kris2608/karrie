@@ -18,7 +18,10 @@ const WALNUTS: RawNormalized = {
   childFriendlyLabel: "nootjes",
   category: "pantry",
   subcategory: "Noten",
+  drawingFit: "none",
   closestDrawing: "none",
+  englishName: "walnuts",
+  visualDescription: "a small pile of shelled walnut halves",
   confidence: "high",
 };
 const PRODUCT = guardNormalized(WALNUTS, "walnoten")!;
