@@ -109,7 +109,7 @@ export const BOOTSTRAP_PRODUCTS: BootstrapProduct[] = [
   p("boter", "Boter", "dairy", "butter"),
   p("vla", "Vla", "dairy", "custard", ["vanillevla"]),
   p("karnemelk", "Karnemelk", "dairy", "milk"),
-  p("roomkaas", "Roomkaas", "dairy", "cream-cheese"),
+  p("roomkaas", "Roomkaas", "deli", "cream-cheese"),
   p("slagroom", "Slagroom", "dairy", "whipped-cream", ["slagroomspuit"]),
   p("koffie", "Koffie", "drinks", "coffee"),
   p("thee", "Thee", "drinks", "tea", ["theezakjes"]),
