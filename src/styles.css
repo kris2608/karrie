@@ -3160,19 +3160,43 @@ a.settings-link { text-decoration: none; color: inherit; }
   cursor: pointer;
 }
 .offer-details { display: grid; gap: var(--space-3); }
-.offer-kicker { display: flex; align-items: center; gap: 6px; color: var(--orange-shade); font-weight: 900; }
+.offer-kicker { display: flex; align-items: center; gap: 6px; color: var(--orange-shade); font-size: 0.95rem; font-weight: 900; }
 .offer-kicker svg { width: 20px; height: 20px; color: var(--orange); }
 .offer-kicker.is-maybe { color: var(--ink-soft); }
 .offer-kicker.is-maybe svg { color: var(--ink-mute); }
-.offer-price { font-size: 1.1rem; font-weight: 900; }
-.offer-facts { display: grid; gap: var(--space-2); margin: 0; }
-.offer-facts div { display: grid; gap: 2px; }
-.offer-facts dt { color: var(--ink-mute); font-size: 0.85rem; font-weight: 800; }
-.offer-facts dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
-.offer-quantity { color: var(--ink-soft); }
-.offer-note { padding: var(--space-3); border-radius: var(--radius-m); background: #fff1e0; font-weight: 700; }
-.offer-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.offer-links > a { font-weight: 900; }
+.offer-hero { display: grid; justify-items: start; gap: var(--space-2); }
+.offer-promo {
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  color: var(--orange-shade);
+  background: var(--orange-soft);
+  font-size: 0.95rem;
+  font-weight: 900;
+}
+.offer-price-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); }
+.offer-now { font-size: 2.6rem; font-weight: 900; line-height: 1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.offer-was { color: var(--ink-mute); font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; text-decoration-thickness: 2px; }
+.sheet-card h2.offer-deal { font-size: 2rem; font-weight: 900; line-height: 1.1; overflow-wrap: anywhere; }
+.offer-normal { color: var(--ink-mute); font-size: 1.05rem; font-weight: 800; }
+.offer-card {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-4);
+  border-radius: var(--radius-m);
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+.offer-product { font-size: 1.1rem; font-weight: 900; overflow-wrap: anywhere; }
+.offer-quantity { color: var(--ink-soft); font-weight: 800; }
+.offer-until { color: var(--ink-soft); font-size: 0.95rem; font-weight: 800; }
+.offer-conditions { display: grid; gap: 2px; margin: var(--space-2) 0 0; padding: 0; list-style: none; color: var(--ink-soft); font-size: 0.92rem; font-weight: 700; }
+.offer-go { text-decoration: none; box-sizing: border-box; }
+.offer-go-icon { width: 20px; height: 20px; flex: none; }
+.offer-foot { display: grid; gap: var(--space-1); justify-items: center; text-align: center; }
+.offer-foot .offer-note { color: var(--ink-mute); font-size: 0.8rem; font-weight: 700; line-height: 1.4; text-wrap: balance; }
+.offer-foot .offer-attribution { font-size: 0.74rem; }
 
 /* Home discovery adventure */
 
