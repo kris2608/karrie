@@ -2123,21 +2123,25 @@ a.settings-link { text-decoration: none; color: inherit; }
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.shop-bar { display: flex; align-items: center; gap: var(--space-2); }
+.shop-bar { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .shop-list-chip {
-  display: grid;
-  place-items: center;
-  width: 44px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   height: 44px;
-  padding: 0;
+  padding: 0 10px 0 8px;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: #fff;
   box-shadow: var(--outline-soft);
   color: var(--teal-shade);
+  font-size: 0.85rem;
+  font-weight: 900;
   cursor: pointer;
 }
-.shop-list-chip svg { width: 22px; height: 22px; }
+.shop-list-chip svg { width: 20px; height: 20px; flex: none; }
+.shop-list-chip span { line-height: 1; }
 .shop-voice-chip {
   flex: none;
   display: grid;
@@ -2194,26 +2198,68 @@ a.settings-link { text-decoration: none; color: inherit; }
   width: min(100%, 280px);
   margin-top: var(--space-2);
 }
-.bekijk-lijstje { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; }
+.sheet-body:has(> .bekijk-lijstje) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: var(--space-2);
+}
+.bekijk-lijstje {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  flex: 1 1 auto;
+}
 .bekijk-lijstje-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
   min-width: 0;
+  flex: none;
 }
 .bekijk-lijstje-head h2 { margin: 0; min-width: 0; }
 .bekijk-lijstje-tools { display: flex; align-items: center; gap: var(--space-2); flex: none; }
+.bekijk-lijstje > .sheet-note { flex: none; margin: 0; }
 .leave-shop { display: grid; gap: var(--space-3); }
 .leave-shop h2 { margin: 0; }
 .leave-shop .sheet-note { margin: 0; }
 .bekijk-lijstje-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
   gap: var(--space-3);
+  flex: 1 1 auto;
+  min-height: 0;
   margin: 0;
-  padding: 0;
+  padding: 2px 2px var(--space-2);
   list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.bekijk-lijstje-grid::-webkit-scrollbar { display: none; }
+.bekijk-lijstje-foot {
+  flex: none;
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  padding: var(--space-4) 0 var(--space-2);
+  border-top: 1px solid rgba(43, 54, 64, 0.08);
+}
+.bekijk-stop {
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border: 0;
+  background: none;
+  color: color-mix(in srgb, var(--teal-shade) 72%, var(--ink-soft));
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
 }
 .bekijk-lijstje-grid > li {
   display: grid;
@@ -2256,6 +2302,7 @@ a.settings-link { text-decoration: none; color: inherit; }
 .progress {
   position: relative;
   flex: 1;
+  min-width: 0;
   height: 18px;
   overflow: hidden;
   border-radius: var(--radius-pill);
@@ -2285,6 +2332,7 @@ a.settings-link { text-decoration: none; color: inherit; }
 }
 .progress-dots span.is-done { background: #fff; }
 .star-pill {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -3402,6 +3450,14 @@ a.settings-link { text-decoration: none; color: inherit; }
 .shop-intro-karrie { width: min(200px, 55vw); height: auto; }
 .shop-intro .speech { display: block; margin-bottom: 0; white-space: normal; text-align: center; font-size: 1.25rem; max-width: 320px; }
 
+/* Narrow phones: keep Lijst, progress, mute and stars on one hunt-bar row. */
+@media (max-width: 390px) {
+  .shop-bar { gap: 6px; }
+  .shop-list-chip { padding: 0 8px 0 7px; gap: 5px; font-size: 0.8rem; }
+  .shop-list-chip svg { width: 18px; height: 18px; }
+  .star-pill { padding: 4px 10px 4px 5px; gap: 4px; }
+}
+
 /* Short screens */
 
 @media (max-height: 680px) {
@@ -3442,6 +3498,7 @@ a.settings-link { text-decoration: none; color: inherit; }
     padding-left: calc(var(--safe-left) + var(--space-5));
   }
   .shop-bar { grid-area: bar; }
+  .shop-list-chip { padding: 0 12px 0 10px; }
   .shop-guide { grid-area: guide; align-self: end; height: clamp(40px, 16dvh, 96px); }
   .shop-guide .speech { margin-bottom: clamp(8px, 3dvh, 20px); }
   .stage { grid-area: stage; }

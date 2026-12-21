@@ -104,7 +104,13 @@ describe("ShopScreen Nog te vinden offers", () => {
       </MemoryRouter>,
     );
 
+    expect(screen.getByTestId("bekijk-lijstje").textContent).toContain("Lijst");
     fireEvent.click(screen.getByTestId("bekijk-lijstje"));
+    const list = screen.getByTestId("bekijk-lijstje-sheet");
+    expect(list.querySelector(".bekijk-lijstje-head h2")?.textContent).toBe("Nog te vinden");
+    expect(
+      [...(list.querySelectorAll(".bekijk-lijstje-tools button") ?? [])].map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Lijst aanpassen", "Sluiten"]);
     const cards = screen.getAllByTestId("bekijk-card");
     expect(cards).toHaveLength(2);
 

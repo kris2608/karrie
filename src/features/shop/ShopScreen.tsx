@@ -263,11 +263,11 @@ export function ShopScreen() {
       <ShopScene />
 
       <header className="shop-bar">
-        <button type="button" className="shop-list-chip" data-testid="bekijk-lijstje" aria-label="Nog te vinden" onClick={() => setListOpen(true)}>
+        <button type="button" className="shop-list-chip" data-testid="bekijk-lijstje" aria-label="Lijst" onClick={() => setListOpen(true)}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M7 5h10v14H7z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" />
-            <path d="M10 9h4M10 13h4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M5 7h14M5 12h14M5 17h10" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
           </svg>
+          <span>Lijst</span>
         </button>
         <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={found} aria-label={`${found} van ${total} gevonden`}>
           <motion.span className="progress-fill" initial={false} animate={{ scaleX: found / total }} transition={spring} />
@@ -617,18 +617,6 @@ export function ShopScreen() {
               <button
                 type="button"
                 className="round-button round-s round-quiet"
-                data-testid="stop-adventure"
-                aria-label="Stop met speuren"
-                onClick={() => setLeaveOpen(true)}
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 11.2 12 4l8 7.2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-                  <path d="M7 10.2V20h10v-9.8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                className="round-button round-s round-quiet"
                 data-testid="bekijk-edit-list"
                 aria-label="Lijst aanpassen"
                 onClick={() => navigate("/controleren")}
@@ -693,9 +681,19 @@ export function ShopScreen() {
               );
             })}
           </ul>
-          <PressButton variant="secondary" wide onClick={() => setListOpen(false)}>
-            Verder speuren
-          </PressButton>
+          <div className="bekijk-lijstje-foot">
+            <PressButton variant="secondary" wide data-testid="bekijk-continue" onClick={() => setListOpen(false)}>
+              Verder speuren
+            </PressButton>
+            <button
+              type="button"
+              className="bekijk-stop"
+              data-testid="stop-adventure"
+              onClick={() => setLeaveOpen(true)}
+            >
+              Stoppen met speuren
+            </button>
+          </div>
         </div>
       </Sheet>
 

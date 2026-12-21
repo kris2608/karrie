@@ -88,7 +88,7 @@ Het tabblad-icoon (`favicon.svg`) en de app-iconen zijn dezelfde Karrie als op h
 - Het startscherm toont Karrie en **Speur, vind en vink af!**
 - Tik bij **Toevoegen** op een product: een groen vinkje stijgt in ongeveer een seconde uit de tegel op. **Lijstje** onderaan opent het lijstje.
 - Scroll bij **Toevoegen** naar beneden: na **Groente en fruit** volgen vanzelf **Bakkerij**, **Houdbaar** en de rest, en de tab bovenin loopt mee. Tikken op een tab scrolt naar die afdeling; tijdens het zoeken zie je alleen de zoekresultaten.
-- Start een avontuur. De knop met de drie streepjes linksboven opent het overzicht voor ouders, met onderaan **Naar het beginscherm**. Het beginscherm toont dan **Verder speuren**.
+- Start een avontuur. De **Lijst**-knop linksboven opent **Nog te vinden**. Onderaan dat overzicht staat **Stoppen met speuren**; het beginscherm toont dan **Verder speuren**.
 - Karrie kijkt door een grote verrekijker zolang hij zoekt.
 - **Gevonden!** laat het product naar het mandje vliegen en een ster naar de teller. Dubbel tikken telt maar één keer.
 - **Terug** zet de laatste tik terug. **Later** bewaart het product voor straks. Het product naar links vegen doet hetzelfde als **Later**.

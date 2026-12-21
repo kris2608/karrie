@@ -26,3 +26,22 @@ describe("Nog te vinden offer badge layout", () => {
     expect(bodiesFor(".bekijk-card").join("\n")).toMatch(/height\s*:\s*100%/);
   });
 });
+
+describe("Nog te vinden sheet layout", () => {
+  it("scrolls only the product grid and keeps a sticky footer", () => {
+    expect(bodiesFor(".sheet-body:has(> .bekijk-lijstje)").join("\n")).toMatch(/overflow\s*:\s*hidden/);
+    expect(bodiesFor(".bekijk-lijstje").join("\n")).toMatch(/flex-direction\s*:\s*column/);
+    expect(bodiesFor(".bekijk-lijstje").join("\n")).toMatch(/max-height\s*:\s*100%/);
+    expect(bodiesFor(".bekijk-lijstje-grid").join("\n")).toMatch(/overflow-y\s*:\s*auto/);
+    expect(bodiesFor(".bekijk-lijstje-grid").join("\n")).toMatch(/scrollbar-width\s*:\s*none/);
+    expect(bodiesFor(".bekijk-lijstje-foot").join("\n")).toMatch(/flex\s*:\s*none/);
+    expect(bodiesFor(".bekijk-stop").join("\n")).toMatch(/min-height\s*:\s*40px/);
+  });
+
+  it("styles the hunt Lijst control as a compact pill", () => {
+    const chip = bodiesFor(".shop-list-chip").join("\n");
+    expect(chip).toMatch(/border-radius\s*:\s*var\(--radius-pill\)/);
+    expect(chip).toMatch(/display\s*:\s*inline-flex/);
+    expect(chip).not.toMatch(/border-radius\s*:\s*50%/);
+  });
+});

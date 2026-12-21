@@ -72,7 +72,7 @@ function LocationProbe() {
 afterEach(() => cleanup());
 
 describe("ShopScreen leave", () => {
-  it("asks before leaving and keeps the child in the shop until Naar het begin", async () => {
+  it("opens the list from the Lijst pill and asks before leaving from the footer", async () => {
     render(
       <MemoryRouter initialEntries={["/winkel"]}>
         <Routes>
@@ -82,16 +82,29 @@ describe("ShopScreen leave", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByTestId("bekijk-lijstje"));
+    const listButton = screen.getByTestId("bekijk-lijstje");
+    expect(listButton.textContent).toContain("Lijst");
+    expect(listButton.querySelector("svg")).toBeTruthy();
+    expect(screen.getByTestId("shop-voice-toggle").textContent?.trim()).toBe("");
+
+    fireEvent.click(listButton);
     const list = screen.getByTestId("bekijk-lijstje-sheet");
     const head = list.querySelector(".bekijk-lijstje-head");
     expect(head?.querySelector("h2")?.textContent).toBe("Nog te vinden");
     const tools = [...(head?.querySelectorAll(".bekijk-lijstje-tools button") ?? [])];
-    expect(tools.map((button) => button.getAttribute("aria-label"))).toEqual(["Stop met speuren", "Lijst aanpassen", "Sluiten"]);
+    expect(tools.map((button) => button.getAttribute("aria-label"))).toEqual(["Lijst aanpassen", "Sluiten"]);
     expect(tools.every((button) => button.classList.contains("round-s"))).toBe(true);
+    expect(screen.queryByLabelText("Stop met speuren")).toBeNull();
     expect(screen.getByRole("dialog", { name: "Nog te vinden" }).querySelector(".sheet-handle [data-testid='sheet-close']")).toBeNull();
 
-    fireEvent.click(screen.getByTestId("stop-adventure"));
+    const footer = list.querySelector(".bekijk-lijstje-foot");
+    expect(footer?.querySelector("[data-testid='bekijk-continue']")?.textContent).toBe("Verder speuren");
+    const stop = screen.getByTestId("stop-adventure");
+    expect(footer?.contains(stop)).toBe(true);
+    expect(stop.textContent).toBe("Stoppen met speuren");
+    expect(stop.classList.contains("bekijk-stop")).toBe(true);
+
+    fireEvent.click(stop);
     const leave = screen.getByTestId("leave-shop");
     expect(leave.textContent).toContain("Stoppen met speuren?");
     expect(screen.getByTestId("leave-stay").className).toContain("pbtn-secondary");
