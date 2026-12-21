@@ -2737,6 +2737,7 @@ a.settings-link { text-decoration: none; color: inherit; }
 }
 .shutter span { width: 64px; height: 64px; border-radius: 50%; background: #fff; transition: transform var(--dur-fast) var(--ease-out); }
 .shutter:disabled { opacity: 0.45; cursor: default; }
+.shutter.is-held:disabled { opacity: 0.62; }
 .shutter:focus-visible { outline: 4px solid var(--yellow); outline-offset: 6px; }
 .gallery-button {
   display: grid;

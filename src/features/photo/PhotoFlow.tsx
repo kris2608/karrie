@@ -73,9 +73,9 @@ function known(ean: string, outcome: BarcodeOutcome | undefined) {
 const identified = (outcome: BarcodeOutcome) => outcome.status === "mine" || outcome.status === "found";
 
 /**
- * One camera: barcodes are read on the device while the preview runs, and the shutter tap is the
- * parent's explicit action that sends the framed photo to OpenAI. From the product sheet the
- * shutter only stores the photo and no barcodes are read.
+ * One camera: barcodes are read on the device while the preview runs. A shutter tap still sends the
+ * framed photo to OpenAI when no known barcode is found. From the product sheet the shutter only
+ * stores the photo and no barcodes are read.
  */
 export function PhotoFlow({ ref, items, onDone }: PhotoFlowProps) {
   const { adventure, dispatch, mine } = useAdventure();
@@ -222,6 +222,39 @@ export function PhotoFlow({ ref, items, onDone }: PhotoFlowProps) {
     });
   }
 
+  /** A known barcode result: skip OpenAI and prefer a catalog front photo over the capture. */
+  function openBarcodeDraft(ean: string, outcome: BarcodeOutcome) {
+    countBarcode(ean, outcome);
+    playBeep();
+    const draft = mergeDraft(known(ean, outcome));
+    // A barcode picture is often the back of the pack; a known front photo looks better.
+    if (draft.imageUrl || draft.photoId) setPhoto(null);
+    setStep({ kind: "result", draft });
+  }
+
+  async function lookupCapturedBarcode(ean: string): Promise<boolean> {
+    const started = Date.now();
+    const outcome = await startLookup(ean).outcome;
+    countBarcodeResult(ean, outcome, started);
+    if (!identified(outcome)) return false;
+    openBarcodeDraft(ean, outcome);
+    return true;
+  }
+
+  /** Read a barcode from the shutter still, which never went through the live scanner. */
+  async function decodeCapturedStill(next: ProcessedPhoto): Promise<string | null> {
+    try {
+      const image = await decodePhoto(next.saved);
+      try {
+        return await decodeStill(image);
+      } finally {
+        releasePhoto(image);
+      }
+    } catch {
+      return null;
+    }
+  }
+
   async function captured(next: ProcessedPhoto, fromGallery?: HTMLImageElement) {
     setPhoto(next);
     if (liveTarget) {
@@ -234,20 +267,21 @@ export function PhotoFlow({ ref, items, onDone }: PhotoFlowProps) {
     if (fromGallery) {
       // A barcode in the picture can identify the product without asking OpenAI.
       const ean = await decodeStill(fromGallery).catch(() => null);
-      if (ean) {
+      if (ean && (await lookupCapturedBarcode(ean))) return;
+    } else {
+      // Shutter tap just before the live scanner locks on: finish any lookup, then read the still.
+      const pending = scan.current;
+      if (pending) {
         const started = Date.now();
-        const outcome = await startLookup(ean).outcome;
-        countBarcodeResult(ean, outcome, started);
+        const outcome = await pending.outcome;
+        countBarcodeResult(pending.ean, outcome, started);
         if (identified(outcome)) {
-          countBarcode(ean, outcome);
-          playBeep();
-          const draft = mergeDraft(known(ean, outcome));
-          // A gallery picture with a barcode is often the back of the pack; a known front photo looks better.
-          if (draft.imageUrl || draft.photoId) setPhoto(null);
-          setStep({ kind: "result", draft });
+          openBarcodeDraft(pending.ean, outcome);
           return;
         }
       }
+      const ean = await decodeCapturedStill(next);
+      if (ean && (await lookupCapturedBarcode(ean))) return;
     }
     await recognize(next);
   }
