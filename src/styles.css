@@ -1143,29 +1143,25 @@ a.settings-link { text-decoration: none; color: inherit; }
   box-shadow: var(--shadow-card);
 }
 .search:focus-within { box-shadow: 0 0 0 3px var(--teal-soft), var(--shadow-card); }
-.search-row { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
+.search-row { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
 .search-row .search {
-  flex: 0 0 46px;
-  width: 46px;
-  min-height: 46px;
-  margin-top: 0;
-  padding: 0;
-  justify-content: center;
-  overflow: hidden;
-}
-.search-row:not(.is-searching) .search input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-.search-row.is-searching .search {
   flex: 1 1 auto;
-  width: auto;
+  min-width: 0;
+  min-height: 52px;
+  margin-top: 0;
   padding: 0 var(--space-4);
   justify-content: flex-start;
+  cursor: text;
 }
-.search-row.is-searching .search input { position: static; width: auto; height: auto; min-height: 46px; opacity: 1; }
+.search-row .search input { min-height: 50px; font-size: 1.1rem; font-weight: 700; }
+.search-row .search svg { width: 24px; height: 24px; color: var(--teal-shade); }
+.search-row .scan-button { flex: 0 0 auto; padding: 0 var(--space-5); }
+@media (max-width: 380px) {
+  .search-row { gap: var(--space-2); }
+  .search-row .search { gap: 6px; padding: 0 var(--space-3); }
+  .search-row .search input { font-size: 1rem; }
+  .search-row .scan-button { padding: 0 var(--space-4); }
+}
 .search-row.is-searching .scan-label { display: none; }
 .search-row.is-searching .scan-button { flex: 0 0 46px; width: 46px; padding: 0; }
 .scan-button {
@@ -3134,6 +3130,23 @@ a.settings-link { text-decoration: none; color: inherit; }
 .home-resume-text strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 900; }
 .home-resume-text small { color: var(--ink-soft); font-size: var(--text-label); font-weight: 800; }
 .home-actions .home-resume .pbtn-primary { margin-bottom: 0; }
+
+/* --- Rustiger beginscherm voor wie al een lijstje heeft --- */
+.home-calm { gap: var(--space-6); }
+.home-calm .home-mascot { width: min(250px, 66vw); }
+.home-calm .home-actions { gap: var(--space-2); }
+.home-calm .home-resume { gap: var(--space-3); padding: var(--space-3) var(--space-3) var(--space-4); }
+.home-links { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+.home-links .text-button { padding: var(--space-2); font-size: 0.98rem; }
+.home-links .home-new { color: var(--ink-soft); }
+.home-calm .sticker-preview {
+  width: auto;
+  min-width: 0;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+}
+.home-calm .sticker-preview-head { color: var(--ink-soft); }
+.home-calm .sticker-preview-row .sticker-slot.sticker-mini { width: 34px; height: 34px; }
 
 /* --- Voorstel: tegel voor producten zonder foto of tekening --- */
 .fallback-tile {

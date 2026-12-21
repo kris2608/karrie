@@ -41,7 +41,7 @@ export function PhotoButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
     >
       <BarcodeIcon />
-      <span className="scan-label">Scan product</span>
+      <span className="scan-label">Scan</span>
     </motion.button>
   );
 }

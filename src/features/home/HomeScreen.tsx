@@ -151,7 +151,7 @@ export function HomeScreen() {
   }
 
   return (
-    <main className={firstHome ? "screen home home-first" : "screen home"}>
+    <main className={firstHome ? "screen home home-first" : shopping || draft ? "screen home home-calm" : "screen home"}>
       <HomeScene />
       <button type="button" className="lists-button" data-testid="open-lists-home" aria-label="Lijstjes" onClick={() => setListsOpen(true)}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -258,21 +258,24 @@ export function HomeScreen() {
               <PressButton variant="primary" size="l" wide data-testid="start-from-home" onClick={() => hunt.start()}>
                 Start speurtocht
               </PressButton>
-              <button type="button" className="text-button" data-testid="resume-adventure" onClick={resumeAdventure}>
-                Verder met lijstje
-              </button>
             </section>
           )}
-          <PressButton
-            variant={shopping || draft ? "secondary" : "primary"}
-            size={shopping || draft ? "m" : "l"}
-            wide
-            data-testid="new-adventure"
-            ref={newRef}
-            onClick={() => startAdventure("return")}
-          >
-            Nieuw avontuur
-          </PressButton>
+          {shopping || draft ? (
+            <div className="home-links">
+              {draft && !shopping && (
+                <button type="button" className="text-button" data-testid="resume-adventure" onClick={resumeAdventure}>
+                  Verder met lijstje
+                </button>
+              )}
+              <button type="button" className="text-button home-new" data-testid="new-adventure" ref={newRef} onClick={() => startAdventure("return")}>
+                <span aria-hidden="true">+</span> Nieuw avontuur
+              </button>
+            </div>
+          ) : (
+            <PressButton variant="primary" size="l" wide data-testid="new-adventure" ref={newRef} onClick={() => startAdventure("return")}>
+              Nieuw avontuur
+            </PressButton>
+          )}
           <InstallCard />
         </motion.div>
       )}
