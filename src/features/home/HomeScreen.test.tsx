@@ -88,10 +88,11 @@ describe("HomeScreen", () => {
     expect(screen.getByTestId("new-adventure").textContent).toBe("Start je eerste speurtocht");
     expect(screen.queryByTestId("home-resume-card")).toBeNull();
     expect(screen.queryByText("Lijstje aanvullen")).toBeNull();
+    expect(screen.queryByText("+ Toevoegen")).toBeNull();
     expect(screen.queryByText("Verder met lijstje")).toBeNull();
   });
 
-  it("puts Lijstje aanvullen above Start speurtocht and drops the old text link", () => {
+  it("puts + Toevoegen above Start speurtocht and drops the old text link", () => {
     state = {
       adventure: draftAdventure,
       stickers: ["pinguin"],
@@ -103,20 +104,32 @@ describe("HomeScreen", () => {
     renderHome();
 
     const card = screen.getByTestId("home-resume-card");
-    const add = screen.getByTestId("resume-adventure");
+    const summary = screen.getByTestId("open-list");
+    const add = screen.getByTestId("add-from-home");
     const start = screen.getByTestId("start-from-home");
 
-    expect(add.textContent).toContain("Lijstje aanvullen");
+    expect(summary.textContent).toContain("Zaterdag");
+    expect(summary.textContent).toContain("1 product");
+    expect(summary.textContent).toContain("›");
+    expect(add.textContent).toContain("Toevoegen");
+    expect(add.className).toContain("home-resume-add");
+    expect(add.className).toContain("pbtn-quiet");
     expect(start.textContent).toBe("Start speurtocht");
+    expect(start.className).toContain("pbtn-primary");
+    expect(card.contains(summary)).toBe(true);
     expect(card.contains(add)).toBe(true);
     expect(card.contains(start)).toBe(true);
+    expect(summary.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(add.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText("Lijstje aanvullen")).toBeNull();
     expect(screen.queryByText("Verder met lijstje")).toBeNull();
     expect(screen.getByTestId("new-adventure").textContent).toMatch(/Nieuw lijstje/);
     expect(screen.getByTestId("sticker-preview").textContent).toContain("Vriendjes");
+    expect(screen.getByLabelText("Lijstjes")).toBeTruthy();
+    expect(screen.getByLabelText("Instellingen voor ouders")).toBeTruthy();
   });
 
-  it("opens the active list from Lijstje aanvullen", () => {
+  it("opens the add screen from + Toevoegen", () => {
     state = {
       adventure: draftAdventure,
       stickers: [],
@@ -126,7 +139,21 @@ describe("HomeScreen", () => {
       settings: { ...defaultSettings, voiceOptInSeen: true },
     };
     renderHome();
-    fireEvent.click(screen.getByRole("button", { name: "Lijstje aanvullen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Toevoegen" }));
+    expect(screen.getByText("Toevoegen")).toBeTruthy();
+  });
+
+  it("opens the list overview from the tappable summary row", () => {
+    state = {
+      adventure: draftAdventure,
+      stickers: [],
+      saved: [],
+      mine: [],
+      completedAdventures: [],
+      settings: { ...defaultSettings, voiceOptInSeen: true },
+    };
+    renderHome();
+    fireEvent.click(screen.getByTestId("open-list"));
     expect(screen.getByText("Controleren")).toBeTruthy();
   });
 
@@ -172,7 +199,9 @@ describe("HomeScreen", () => {
     expect(card.contains(view)).toBe(true);
     expect(card.contains(resume)).toBe(true);
     expect(view.compareDocumentPosition(resume) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("open-list").textContent).toContain("›");
     expect(screen.queryByText("Lijstje aanvullen")).toBeNull();
+    expect(screen.queryByTestId("add-from-home")).toBeNull();
     expect(screen.queryByTestId("start-from-home")).toBeNull();
     expect(screen.getByTestId("new-adventure").textContent).toMatch(/Nieuw lijstje/);
   });

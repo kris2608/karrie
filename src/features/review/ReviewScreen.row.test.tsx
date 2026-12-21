@@ -146,15 +146,15 @@ describe("ReviewScreen item row", () => {
     expect(screen.queryByLabelText("Categorie omlaag")).toBeNull();
   });
 
-  it("styles Toevoegen as a teal secondary action", () => {
+  it("keeps the top quick-add field for adding products", () => {
     render(
       <MemoryRouter>
         <ReviewScreen />
       </MemoryRouter>,
     );
     const add = screen.getByTestId("add-products");
-    expect(add.className).toContain("pbtn-secondary");
-    expect(add.className).not.toContain("pbtn-quiet");
-    expect(add.className).not.toContain("pbtn-primary");
+    expect(add.textContent).toContain("Product toevoegen");
+    expect(add.className).toContain("review-quick-add-search");
+    expect(screen.getByTestId("scan-products")).toBeTruthy();
   });
 });
