@@ -1892,21 +1892,12 @@ a.settings-link { text-decoration: none; color: inherit; }
 .screen-add .dock-fixed > .pbtn { font-size: 1.22rem; }
 .dock-fixed > .pbtn-quiet { flex: none; padding: 0 var(--space-4); }
 .dock-fixed > .pbtn-l { min-height: 60px; padding: 0 var(--space-4); font-size: 1.1rem; }
-.dock-review > .pbtn-quiet { padding: 0 var(--space-5); }
-.review-context {
-  margin: 0 0 var(--space-3);
-  color: var(--ink-soft);
-  font-size: 0.92rem;
-  font-weight: 700;
-  line-height: 1.4;
-}
 @media (max-width: 380px) {
   .dock-review.dock-fixed > .pbtn {
     min-height: 52px;
-    padding: 0 8px;
-    font-size: 0.92rem;
+    padding: 0 12px;
+    font-size: 0.95rem;
   }
-  .dock-review.dock-fixed > .pbtn-quiet { flex: 1; padding: 0 8px; }
   .screen-add .dock-fixed > .pbtn { padding: 0 16px; }
 }
 .dock-count {
@@ -2233,7 +2224,7 @@ a.settings-link { text-decoration: none; color: inherit; }
 
 /* Review */
 
-.screen-review { padding-bottom: calc(var(--safe-bottom) + 128px); }
+.screen-review { padding-bottom: calc(var(--safe-bottom) + 96px); }
 .topbar-review {
   position: relative;
   min-height: 48px;
@@ -4066,8 +4057,8 @@ a.settings-link { text-decoration: none; color: inherit; }
 /* --- Voorstel: lijstje → speurtocht --- */
 .dock-review.dock-fixed {
   flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
+  align-items: stretch;
+  justify-content: stretch;
   gap: var(--space-3);
   padding:
     var(--space-3)
@@ -4077,34 +4068,38 @@ a.settings-link { text-decoration: none; color: inherit; }
   background: color-mix(in srgb, var(--paper) 82%, transparent);
   backdrop-filter: blur(12px);
 }
-.review-dock-count {
-  margin: 0;
-  min-width: 0;
-  color: var(--ink-mute);
-  font-size: 0.95rem;
-  font-weight: 800;
-}
-.review-dock-actions {
-  display: flex;
+.dock-review.dock-fixed .review-dock-save {
   flex: none;
-  align-items: center;
-  gap: var(--space-2);
-}
-.review-dock-save {
-  width: 46px;
-  height: 46px;
+  min-height: 52px;
+  padding: 0 var(--space-5);
   color: var(--ink-soft);
   background: #fff;
-  box-shadow: var(--shadow-card);
+  box-shadow:
+    0 3px 0 rgba(120, 72, 20, 0.12),
+    0 0 0 1.5px rgba(93, 106, 116, 0.18);
 }
-.review-dock-save svg { width: 22px; height: 22px; }
+@media (hover: hover) {
+  .dock-review.dock-fixed .review-dock-save:hover {
+    background: #faf6ef;
+    box-shadow:
+      0 3px 0 rgba(120, 72, 20, 0.14),
+      0 0 0 1.5px rgba(93, 106, 116, 0.22);
+  }
+}
+.dock-review.dock-fixed .review-dock-save:active {
+  background: #faf6ef;
+  box-shadow:
+    0 1px 0 rgba(120, 72, 20, 0.1),
+    0 0 0 1.5px rgba(93, 106, 116, 0.2);
+}
 .dock-review.dock-fixed .review-dock-start {
-  flex: none;
-  min-height: 46px;
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
   padding: 0 var(--space-4);
-  font-size: 1rem;
+  font-size: 1.05rem;
 }
-.screen-review { padding-bottom: calc(var(--safe-bottom) + 128px); }
+.screen-review { padding-bottom: calc(var(--safe-bottom) + 96px); }
 .home-resume {
   display: grid;
   gap: var(--space-3);
