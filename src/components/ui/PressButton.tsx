@@ -1,7 +1,7 @@
 import { motion, type HTMLMotionProps } from "motion/react";
 import { press } from "../../motion/variants";
 
-type Variant = "primary" | "secondary" | "quiet" | "go";
+type Variant = "primary" | "secondary" | "quiet" | "go" | "destructive";
 type Size = "l" | "m" | "s";
 
 type PressButtonProps = HTMLMotionProps<"button"> & {

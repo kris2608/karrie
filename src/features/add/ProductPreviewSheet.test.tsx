@@ -61,8 +61,12 @@ describe("ProductPreviewSheet", () => {
 
   it("forgets a remembered product only after an inline confirm", () => {
     const { onForgetMine } = sheet();
+    expect(screen.getByTestId("preview-forget-mine").textContent).toContain("Product verwijderen");
     fireEvent.click(screen.getByTestId("preview-forget-mine"));
     expect(onForgetMine).not.toHaveBeenCalled();
+    expect(screen.getByText("Je kunt het later altijd opnieuw toevoegen.")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Product verwijderen" })).toBeTruthy();
+    expect(screen.getByTestId("product-preview").textContent).not.toContain("Mijn producten");
     fireEvent.click(screen.getByTestId("preview-forget-confirm"));
     expect(onForgetMine).toHaveBeenCalledTimes(1);
   });

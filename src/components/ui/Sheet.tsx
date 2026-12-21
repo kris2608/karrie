@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useDragControls } from "motion/react";
-import type { FocusEvent, PointerEvent, ReactNode } from "react";
+import { useEffect, useRef, type FocusEvent, type PointerEvent, type ReactNode } from "react";
 import { sheetUp } from "../../motion/variants";
 
 const DISMISS_OFFSET = 110;
@@ -9,6 +9,8 @@ type SheetProps = {
   open: boolean;
   onClose: () => void;
   label: string;
+  /** Leave out the top-right close cross when the sheet already ends in a clear cancel button. Escape, a tap beside the card and a drag down still close it. */
+  hideClose?: boolean;
   children: ReactNode;
 };
 
@@ -22,8 +24,14 @@ function keepFieldVisible(event: FocusEvent<HTMLDivElement>) {
   }, 50);
 }
 
-export function Sheet({ open, onClose, label, children }: SheetProps) {
+export function Sheet({ open, onClose, label, hideClose, children }: SheetProps) {
   const dragControls = useDragControls();
+  /** A long-press can open this sheet under a finger that is still down; lifting then must not count as a tap beside the card. */
+  const backdropPress = useRef(false);
+
+  useEffect(() => {
+    if (open) backdropPress.current = false;
+  }, [open]);
 
   function startDismissDrag(event: PointerEvent) {
     dragControls.start(event);
@@ -49,8 +57,12 @@ export function Sheet({ open, onClose, label, children }: SheetProps) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
+          onPointerDown={(event) => {
+            backdropPress.current = event.target === event.currentTarget;
+          }}
           onClick={(event) => {
-            if (event.target === event.currentTarget) onClose();
+            if (event.target === event.currentTarget && backdropPress.current) onClose();
+            backdropPress.current = false;
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape") onClose();
@@ -74,18 +86,20 @@ export function Sheet({ open, onClose, label, children }: SheetProps) {
           >
             <div className="sheet-handle" onPointerDown={startDismissDrag}>
               <span className="sheet-grip" aria-hidden="true" />
-              <button
-                type="button"
-                className="sheet-close"
-                aria-label="Sluiten"
-                data-testid="sheet-close"
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={onClose}
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-                </svg>
-              </button>
+              {!hideClose && (
+                <button
+                  type="button"
+                  className="sheet-close"
+                  aria-label="Sluiten"
+                  data-testid="sheet-close"
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={onClose}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+                  </svg>
+                </button>
+              )}
             </div>
             <div className="sheet-body" onPointerDown={startBodyDrag} onFocusCapture={keepFieldVisible}>
               {children}
