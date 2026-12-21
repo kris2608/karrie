@@ -169,7 +169,7 @@ export function ScratchCard({ stickerId, onRevealed }: ScratchCardProps) {
           data-testid="scratch-foil"
           role="button"
           tabIndex={0}
-          aria-label="Kras je nieuwe vriendje vrij"
+          aria-label="Kras en kijk wie er is"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}

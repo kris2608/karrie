@@ -1,7 +1,7 @@
 import type { AdventurePhase } from "../domain/types";
 
 /** How long the done screen plays before a waiting update may reload it. */
-export const CELEBRATION_HOLD_MS = 6_500;
+export const CELEBRATION_HOLD_MS = 8_500;
 
 /** While the app stays open, look for a new service worker about once an hour. */
 export const UPDATE_CHECK_INTERVAL_MS = 45 * 60 * 1000;
