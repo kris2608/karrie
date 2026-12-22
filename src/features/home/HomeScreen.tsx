@@ -13,6 +13,7 @@ import { VoiceSwitch } from "../../components/ui/VoiceSwitch";
 import { Toast, useNotice } from "../../components/ui/Toast";
 import { softSpring } from "../../motion/variants";
 import { appVersionLabel } from "../../domain/appVersion";
+import { PwaUpdateControl } from "../../pwa/PwaUpdateControl";
 import { retailerName } from "../../domain/retailers";
 import { stickerPreview } from "../../domain/stickers";
 import { RetailerPicker } from "../offers/RetailerPicker";
@@ -476,9 +477,12 @@ export function HomeScreen() {
                 </svg>
               </button>
             </nav>
-            <p className="app-version" data-testid="app-version">
-              {appVersionLabel()}
-            </p>
+            <div className="app-version-block">
+              <p className="app-version" data-testid="app-version">
+                {appVersionLabel()}
+              </p>
+              <PwaUpdateControl />
+            </div>
             <PressButton variant="secondary" wide onClick={closeParent}>
               Klaar
             </PressButton>
