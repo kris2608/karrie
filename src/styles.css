@@ -979,12 +979,49 @@ select,
   user-select: text;
   -webkit-touch-callout: default;
 }
+.app-version-block {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
 .app-version {
   margin: 0;
   color: var(--ink-soft);
   font-size: 0.8rem;
   text-align: center;
   opacity: 0.85;
+}
+.pwa-update-check,
+.pwa-update-action,
+.pwa-update-status {
+  margin: 0;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-align: center;
+}
+.pwa-update-check {
+  color: var(--ink-mute);
+  cursor: pointer;
+}
+.pwa-update-check:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+.pwa-update-action {
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--teal-shade);
+  cursor: pointer;
+}
+.pwa-update-status {
+  display: grid;
+  place-items: center;
+  color: var(--ink-mute);
 }
 .share-import-name { display: grid; }
 .share-import-name input {

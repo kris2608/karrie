@@ -1,8 +1,3 @@
-import type { AdventurePhase } from "../domain/types";
-
-/** How long the done screen plays before a waiting update may reload it. */
-export const CELEBRATION_HOLD_MS = 8_500;
-
 /** While the app stays open, look for a new service worker about once an hour. */
 export const UPDATE_CHECK_INTERVAL_MS = 45 * 60 * 1000;
 
@@ -24,17 +19,20 @@ export interface UpdateStorage {
   removeItem(key: string): void;
 }
 
-export function canApplyAppUpdate(input: {
-  path: string;
-  phase: AdventurePhase | null;
-  celebrationSettled: boolean;
-}): boolean {
+/**
+ * Automatic reloads stay on quiet screens: Home and the grocery list.
+ * Shop, add/scan, camera, and any open dialog or sheet wait.
+ */
+export function canApplyAppUpdate(input: { path: string; overlayOpen?: boolean }): boolean {
+  if (input.overlayOpen) return false;
   const path = normalizePath(input.path);
-  if (path === "/winkel") return false;
   if (isHome(path)) return true;
-  if (path === "/klaar") return input.celebrationSettled;
-  if (input.phase === "shopping") return false;
-  return true;
+  return path === "/controleren";
+}
+
+/** Sheets, camera, and other modal layers must finish before an automatic reload. */
+export function hasBlockingOverlay(root: ParentNode = document): boolean {
+  return Boolean(root.querySelector('[role="dialog"], [aria-modal="true"], .scanner.camera'));
 }
 
 export function markUpdateReload(storage: UpdateStorage, now: number, buildId: string): void {
@@ -44,8 +42,11 @@ export function markUpdateReload(storage: UpdateStorage, now: number, buildId: s
 }
 
 export function shouldSkipReload(storage: UpdateStorage, now: number, buildId: string): boolean {
-  const at = Number(storage.getItem(RELOAD_AT));
-  if (Number.isFinite(at) && Math.abs(now - at) < RELOAD_GUARD_MS) return true;
+  const raw = storage.getItem(RELOAD_AT);
+  if (raw != null) {
+    const at = Number(raw);
+    if (Number.isFinite(at) && Math.abs(now - at) < RELOAD_GUARD_MS) return true;
+  }
   return storage.getItem(ATTEMPT_BUILD) === buildId;
 }
 

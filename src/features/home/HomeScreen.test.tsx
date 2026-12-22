@@ -233,4 +233,19 @@ describe("HomeScreen", () => {
     fireEvent.click(screen.getByTestId("resume-adventure"));
     expect(screen.getByText("Winkel")).toBeTruthy();
   });
+
+  it("shows the version and a quiet update check in Voor ouders", () => {
+    state = {
+      adventure: null,
+      stickers: [],
+      saved: [],
+      mine: [],
+      completedAdventures: [],
+      settings: { ...defaultSettings },
+    };
+    renderHome();
+    fireEvent.click(screen.getByLabelText("Instellingen voor ouders"));
+    expect(screen.getByTestId("app-version").textContent).toMatch(/^Versie /);
+    expect(screen.getByTestId("pwa-update").textContent).toBe("Controleer op update");
+  });
 });
