@@ -142,8 +142,9 @@ describe("ReviewScreen during a paused hunt", () => {
     expect(screen.getByText("Zaterdag")).toBeTruthy();
     expect(screen.getByText("Brood")).toBeTruthy();
     expect(screen.queryByText("Melk")).toBeNull();
-    expect(screen.getByTestId("add-products")).toBeTruthy();
-    expect(screen.getByTestId("scan-products")).toBeTruthy();
+    expect(screen.getByTestId("add-products").className).toContain("review-add-fab");
+    expect(screen.queryByTestId("scan-products")).toBeNull();
+    expect(screen.queryByText("+ Product toevoegen...")).toBeNull();
     expect(screen.queryByTestId("review-count")).toBeNull();
     expect(screen.queryByText("1 nog te zoeken")).toBeNull();
     expect(screen.getByTestId("start").textContent).toContain("Verder speuren");

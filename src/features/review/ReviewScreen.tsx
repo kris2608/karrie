@@ -200,27 +200,6 @@ export function ReviewScreen() {
           {adventure.retailer && views.size > 0 && <Attribution />}
         </section>
       )}
-      <div className="review-quick-add">
-        <button type="button" className="review-quick-add-search" data-testid="add-products" onClick={() => navigate("/toevoegen")}>
-          + Product toevoegen...
-        </button>
-        <button
-          type="button"
-          className="review-quick-add-scan"
-          data-testid="scan-products"
-          aria-label="Scan product"
-          onClick={() => navigate("/toevoegen", { state: { scan: true } })}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4.5 5.5v13" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-            <path d="M8 5.5v13" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-            <path d="M11 5.5v13" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-            <path d="M14.4 5.5v13" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-            <path d="M17.2 5.5v13" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-            <path d="M20 5.5v13" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-          </svg>
-        </button>
-      </div>
       {groups.length === 0 && (
         <p className="empty">
           Nog geen producten. <Link to="/toevoegen">Voeg er een paar toe.</Link>
@@ -262,6 +241,18 @@ export function ReviewScreen() {
           {adventure.phase === "shopping" ? "Verder speuren →" : "Start speurtocht →"}
         </PressButton>
       </div>
+      <button
+        type="button"
+        className="review-add-fab"
+        data-testid="add-products"
+        aria-label="Product toevoegen"
+        title="Product toevoegen"
+        onClick={() => navigate("/toevoegen")}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 5.5v13M5.5 12h13" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+        </svg>
+      </button>
 
       <ItemSheet
         item={editing}

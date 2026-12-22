@@ -146,16 +146,17 @@ describe("ReviewScreen item row", () => {
     expect(screen.queryByLabelText("Categorie omlaag")).toBeNull();
   });
 
-  it("keeps the top quick-add field for adding products", () => {
+  it("keeps a floating add button for adding products", () => {
     render(
       <MemoryRouter>
         <ReviewScreen />
       </MemoryRouter>,
     );
     const add = screen.getByTestId("add-products");
-    expect(add.textContent).toContain("Product toevoegen");
-    expect(add.className).toContain("review-quick-add-search");
-    expect(screen.getByTestId("scan-products")).toBeTruthy();
+    expect(add.className).toContain("review-add-fab");
+    expect(add.getAttribute("aria-label")).toBe("Product toevoegen");
+    expect(screen.queryByText("+ Product toevoegen...")).toBeNull();
+    expect(screen.queryByTestId("scan-products")).toBeNull();
     expect(screen.getByTestId("save-later").textContent).toBe("Bewaar");
     expect(screen.getByTestId("clear-list").textContent).toBe("Lijstje leegmaken");
   });
