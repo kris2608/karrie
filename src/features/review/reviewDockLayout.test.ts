@@ -38,4 +38,18 @@ describe("review dock button balance", () => {
       /@media \(max-width: 380px\) \{[\s\S]*?\.dock-review\.dock-fixed\.dock-review-pair \{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*0\.92fr\)\s+minmax\(0,\s*1\.08fr\)/,
     );
   });
+
+  it("anchors the add FAB above the footer, aligned to the list, and below sheets", () => {
+    const fab = bodiesFor(".review-add-fab").join("\n");
+    expect(fab).toMatch(/position:\s*fixed/);
+    expect(fab).toMatch(/width:\s*54px/);
+    expect(fab).toMatch(/height:\s*54px/);
+    expect(fab).toMatch(/background:\s*#14c4b8/);
+    expect(fab).toMatch(/z-index:\s*12/);
+    expect(fab).toMatch(/right:\s*calc\(\(100vw - min\(100vw,\s*480px\)\) \/ 2 \+ var\(--safe-right\) \+ var\(--space-4\)\)/);
+    expect(fab).toMatch(/bottom:\s*calc\(var\(--safe-bottom\) \+ 88px\)/);
+    expect(bodiesFor(".sheet").join("\n")).toMatch(/z-index:\s*30/);
+    expect(bodiesFor(".dock-fixed").join("\n")).toMatch(/z-index:\s*10/);
+    expect(bodiesFor(".screen-review").join("\n")).toMatch(/padding-bottom:\s*calc\(var\(--safe-bottom\) \+ 176px\)/);
+  });
 });

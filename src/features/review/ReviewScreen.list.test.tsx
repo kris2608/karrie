@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { Adventure } from "../../domain/types";
 import { ReviewScreen } from "./ReviewScreen";
 
@@ -108,9 +108,7 @@ vi.mock("../install/installPrompt", () => ({
 }));
 
 function AddProbe() {
-  const location = useLocation();
-  const scan = Boolean((location.state as { scan?: boolean } | null)?.scan);
-  return <p>{scan ? "Scanmodus" : "Zoekmodus"}</p>;
+  return <p>Zoekmodus</p>;
 }
 
 function renderReview() {
@@ -133,7 +131,7 @@ afterEach(() => {
 });
 
 describe("ReviewScreen list overview", () => {
-  it("uses Boodschappenlijst as the default title and keeps weekday add controls at the top", () => {
+  it("uses Boodschappenlijst as the default title and keeps a floating add button", () => {
     renderReview();
 
     expect(screen.getByRole("heading", { name: "Boodschappenlijst" })).toBeTruthy();
@@ -142,8 +140,13 @@ describe("ReviewScreen list overview", () => {
     expect(screen.getByTestId("share-list-review").getAttribute("aria-label")).toBe("Delen");
     expect(screen.queryByTestId("list-overflow")).toBeNull();
     expect(screen.queryByLabelText("Meer opties")).toBeNull();
-    expect(screen.getByTestId("add-products").textContent).toContain("Product toevoegen");
-    expect(screen.getByTestId("scan-products")).toBeTruthy();
+    expect(screen.queryByText("+ Product toevoegen...")).toBeNull();
+    expect(screen.queryByTestId("scan-products")).toBeNull();
+    expect(screen.queryByLabelText("Scan product")).toBeNull();
+    const add = screen.getByTestId("add-products");
+    expect(add.className).toContain("review-add-fab");
+    expect(add.getAttribute("aria-label")).toBe("Product toevoegen");
+    expect(add.getAttribute("title")).toBe("Product toevoegen");
     expect(screen.getByTestId("retailer-jumbo")).toBeTruthy();
     expect(screen.getByTestId("retailer-albert_heijn")).toBeTruthy();
     expect(screen.getByTestId("retailer-lidl")).toBeTruthy();
@@ -163,16 +166,18 @@ describe("ReviewScreen list overview", () => {
     expect(screen.queryByText("samen naar de winkel")).toBeNull();
   });
 
-  it("places supermarket pills above the quick-add row and department cards", () => {
+  it("places supermarket pills above the department cards and keeps the add button after the footer", () => {
     renderReview();
     const stores = screen.getByTestId("retailer-jumbo");
-    const add = screen.getByTestId("add-products");
     const card = screen.getByRole("heading", { name: "Zuivel" });
     const clear = screen.getByTestId("clear-list");
+    const start = screen.getByTestId("start");
+    const add = screen.getByTestId("add-products");
 
-    expect(stores.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(add.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(stores.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(card.compareDocumentPosition(clear) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(clear.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(start.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("uses a custom list name when the parent saved one", () => {
@@ -181,14 +186,10 @@ describe("ReviewScreen list overview", () => {
     expect(screen.getByRole("heading", { name: "Zaterdag" })).toBeTruthy();
   });
 
-  it("opens search from the quick-add field and the scanner from the scan button", () => {
+  it("opens the product picker from the floating add button", () => {
     renderReview();
     fireEvent.click(screen.getByTestId("add-products"));
     expect(screen.getByText("Zoekmodus")).toBeTruthy();
-    cleanup();
-    renderReview();
-    fireEvent.click(screen.getByTestId("scan-products"));
-    expect(screen.getByText("Scanmodus")).toBeTruthy();
   });
 
   it("opens save from the footer Bewaar button and clears from the bottom link", () => {
