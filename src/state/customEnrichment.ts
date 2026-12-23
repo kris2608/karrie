@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { decodePhoto, releasePhoto } from "../features/photo/imageProcessing";
-import { customProducts } from "../services/customProducts/client";
+import { CUSTOM_RULES, customProducts } from "../services/customProducts/client";
 import { savePhoto } from "../storage/photos";
 import type { LookupStatus } from "../storage/lookupStore";
 import { nameImages, useNameImagesVersion } from "../storage/nameImages";
@@ -54,6 +54,22 @@ export function customWork(
 
 const DRAWING_SIDE = 256;
 
+/** Short backoff when the server is already drawing; cap so a stuck busy never loops for the whole session. */
+export const ILLUSTRATION_RETRY = {
+  busyRetries: 4,
+  busyBackoffMs: 400,
+} as const;
+
+function wait(ms: number) {
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function busyBackoffMs(attempt: number) {
+  return ILLUSTRATION_RETRY.busyBackoffMs * 2 ** attempt;
+}
+
 /** A small copy for the device; the canvas keeps transparency and drops anything but pixels. */
 async function shrink(image: Blob): Promise<Blob> {
   const decoded = await decodePhoto(image);
@@ -77,15 +93,27 @@ async function shrink(image: Blob): Promise<Blob> {
 /**
  * Tidies typed-in products in the background: one try per product per app session (the reducer stops after a few
  * failed tries in total), and again when the device comes back online. A drawing only when the server offers one.
+ * Drawings go through a queue of two at a time, matching the server, and a 503 busy is retried with backoff.
  */
 export function useCustomEnrichment(state: AppState, dispatch: (action: Action) => void, ready: boolean) {
   const tried = useRef(new Set<string>());
   const [online, setOnline] = useState(0);
+  const mounted = useRef(true);
+  const illustrateQueue = useRef<Work[]>([]);
+  const illustrateHeld = useRef(new Set<string>());
+  const illustrateActive = useRef(0);
+  const dispatchRef = useRef(dispatch);
+  const pumpIllustrate = useRef(() => {});
+  dispatchRef.current = dispatch;
 
   useEffect(() => {
+    mounted.current = true;
     const again = () => setOnline((count) => count + 1);
     window.addEventListener("online", again);
-    return () => window.removeEventListener("online", again);
+    return () => {
+      mounted.current = false;
+      window.removeEventListener("online", again);
+    };
   }, []);
 
   useNameImagesVersion();
@@ -101,6 +129,55 @@ export function useCustomEnrichment(state: AppState, dispatch: (action: Action) 
   useEffect(() => {
     for (const work of brand) dispatch({ type: "brand-custom", ...work });
   }, [brandKey, dispatch]);
+
+  pumpIllustrate.current = () => {
+    if (!mounted.current) return;
+    while (illustrateActive.current < CUSTOM_RULES.illustrationConcurrency && illustrateQueue.current.length) {
+      const work = illustrateQueue.current.shift()!;
+      illustrateActive.current += 1;
+      void drawIllustration(work).finally(() => {
+        illustrateActive.current -= 1;
+        illustrateHeld.current.delete(work.productId);
+        pumpIllustrate.current();
+      });
+    }
+  };
+
+  async function drawIllustration(work: Work) {
+    const id = `i:${work.productId}`;
+    for (let attempt = 0; mounted.current; attempt += 1) {
+      try {
+        const outcome = await customProducts.illustration(work.name);
+        if (!mounted.current) return;
+        if (outcome.status === "none") {
+          dispatchRef.current({ type: "set-illustration", productId: work.productId, illustrationId: null });
+          return;
+        }
+        if (outcome.status === "ok") {
+          const illustrationId = await savePhoto(await shrink(outcome.image));
+          if (!mounted.current) return;
+          dispatchRef.current({ type: "set-illustration", productId: work.productId, illustrationId });
+          return;
+        }
+        if (!customProducts.online()) {
+          tried.current.delete(id);
+          return;
+        }
+        if (outcome.status === "busy" && attempt < ILLUSTRATION_RETRY.busyRetries) {
+          await wait(busyBackoffMs(attempt));
+          if (!mounted.current) return;
+          if (!customProducts.online()) {
+            tried.current.delete(id);
+            return;
+          }
+          continue;
+        }
+        return;
+      } catch {
+        return;
+      }
+    }
+  }
 
   useEffect(() => {
     if (!key) return;
@@ -124,20 +201,11 @@ export function useCustomEnrichment(state: AppState, dispatch: (action: Action) 
     }
     for (const work of illustrate) {
       const id = `i:${work.productId}`;
-      if (tried.current.has(id)) continue;
+      if (tried.current.has(id) || illustrateHeld.current.has(work.productId)) continue;
       tried.current.add(id);
-      void customProducts
-        .illustration(work.name)
-        .then(async (outcome) => {
-          if (outcome.status === "none") return dispatch({ type: "set-illustration", productId: work.productId, illustrationId: null });
-          if (outcome.status === "retry") {
-            if (!customProducts.online()) tried.current.delete(id);
-            return;
-          }
-          const illustrationId = await savePhoto(await shrink(outcome.image));
-          dispatch({ type: "set-illustration", productId: work.productId, illustrationId });
-        })
-        .catch(() => undefined);
+      illustrateHeld.current.add(work.productId);
+      illustrateQueue.current.push(work);
     }
+    pumpIllustrate.current();
   }, [key, online, dispatch]);
 }

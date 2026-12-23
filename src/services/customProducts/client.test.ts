@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { customWork } from "../../state/customEnrichment";
 import { initialState, reducer } from "../../state/reducer";
 import { CUSTOM_RULES, createCustomProductClient, enrichmentOf } from "./client";
@@ -83,16 +83,43 @@ describe("custom product client", () => {
     expect(await api.illustration("Cashewnoten")).toEqual({ status: "retry" });
     expect(calls.filter((call) => call.url.endsWith("/api/products/illustration"))).toHaveLength(CUSTOM_RULES.illustrationsPerDay);
     expect(await client(() => json(404, { status: "error", code: "not-found" })).api.illustration("Cashewnoten")).toEqual({ status: "none" });
+    expect(await client(() => json(503, { status: "error", code: "busy" })).api.illustration("Cashewnoten")).toEqual({ status: "busy" });
+  });
+
+  it("never sends more than two illustration requests at once", async () => {
+    const image = "data:image/webp;base64,UklGRg==";
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const releases: Array<() => void> = [];
+    const { api, calls } = client(async (url) => {
+      if (url.startsWith("data:")) return new Response(new Blob(["RIFF"], { type: "image/webp" }));
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise<void>((resolve) => releases.push(resolve));
+      inFlight -= 1;
+      return json(200, { status: "ok", image });
+    });
+    const pending = Promise.all([api.illustration("Walnoten"), api.illustration("Komijn"), api.illustration("Rozijnen")]);
+    await vi.waitFor(() => expect(releases).toHaveLength(2));
+    expect(maxInFlight).toBe(2);
+    expect(calls.filter((call) => call.url.endsWith("/api/products/illustration"))).toHaveLength(2);
+    releases.shift()!();
+    await vi.waitFor(() => expect(calls.filter((call) => call.url.endsWith("/api/products/illustration"))).toHaveLength(3));
+    expect(maxInFlight).toBe(2);
+    releases.splice(0).forEach((release) => release());
+    await pending;
+    expect(maxInFlight).toBe(2);
   });
 
   it("does not count a rate-limited or failed drawing against the daily share", async () => {
     const image = "data:image/webp;base64,UklGRg==";
-    let mode: "rate-limited" | "offline" | "error" | "ok" = "rate-limited";
+    let mode: "rate-limited" | "offline" | "error" | "busy" | "ok" = "rate-limited";
     const { api, calls } = client((url) => {
       if (url.startsWith("data:")) return new Response(new Blob(["RIFF"], { type: "image/webp" }));
       if (mode === "offline") return Promise.reject(new TypeError("offline"));
       if (mode === "rate-limited") return json(429, { status: "error", code: "rate-limited" });
       if (mode === "error") return json(500, { status: "error", code: "server" });
+      if (mode === "busy") return json(503, { status: "error", code: "busy" });
       return json(200, { status: "ok", image });
     });
     expect(await api.illustration("Cashewnoten")).toEqual({ status: "retry" });
@@ -100,12 +127,14 @@ describe("custom product client", () => {
     expect(await api.illustration("Cashewnoten")).toEqual({ status: "retry" });
     mode = "error";
     expect(await api.illustration("Cashewnoten")).toEqual({ status: "retry" });
+    mode = "busy";
+    expect(await api.illustration("Cashewnoten")).toEqual({ status: "busy" });
     mode = "ok";
     for (let index = 0; index < CUSTOM_RULES.illustrationsPerDay; index += 1) {
       expect((await api.illustration("Cashewnoten")).status).toBe("ok");
     }
     expect(await api.illustration("Cashewnoten")).toEqual({ status: "retry" });
-    expect(calls.filter((call) => call.url.endsWith("/api/products/illustration"))).toHaveLength(CUSTOM_RULES.illustrationsPerDay + 3);
+    expect(calls.filter((call) => call.url.endsWith("/api/products/illustration"))).toHaveLength(CUSTOM_RULES.illustrationsPerDay + 4);
   });
 });
 
