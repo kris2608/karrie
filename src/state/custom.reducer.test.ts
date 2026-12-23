@@ -35,6 +35,7 @@ describe("custom generic products", () => {
       quantity: 1,
       status: "pending",
       enrichment: { status: "pending", tries: 0 },
+      illustration: "pending",
     });
     expect(item.createdAt).toEqual(expect.any(Number));
     expect(item.ean).toBeUndefined();
@@ -93,8 +94,13 @@ describe("custom generic products", () => {
   it("gives up after a few failed tries and keeps the product as typed", () => {
     const failures = Array.from({ length: ENRICH_TRIES }, (): Action => ({ type: "enrich-custom", productId: "custom:rozijn", result: null }));
     const state = play([add("rozijnen"), ...failures]);
-    expect(state.adventure!.items[0]).toMatchObject({ name: "Rozijnen", enrichment: { status: "failed", tries: ENRICH_TRIES } });
+    expect(state.adventure!.items[0]).toMatchObject({ name: "Rozijnen", enrichment: { status: "failed", tries: ENRICH_TRIES }, illustration: "none" });
     expect(reducer(state, { type: "enrich-custom", productId: "custom:rozijn", result: WALNUTS })).toBe(state);
+  });
+
+  it("stops the pulsing placeholder when tidy-up finds no drawing to make", () => {
+    const state = play([add("cashewnoten"), { type: "enrich-custom", productId: "custom:cashewnoot", result: WALNUTS, illustrations: false }]);
+    expect(state.adventure!.items[0]).toMatchObject({ illustration: "none", enrichment: { status: "done" } });
   });
 
   it("does not overwrite what the parent chose in Review", () => {

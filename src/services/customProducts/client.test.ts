@@ -74,6 +74,7 @@ describe("custom product client", () => {
   });
 
   it("asks for a drawing at most a few times a day and treats 404 as no drawing", async () => {
+    expect(CUSTOM_RULES.illustrationsPerDay).toBe(50);
     const image = "data:image/webp;base64,UklGRg==";
     const { api, calls } = client((url) => (url.startsWith("data:") ? new Response(new Blob(["RIFF"], { type: "image/webp" })) : json(200, { status: "ok", image })));
     const first = await api.illustration("Cashewnoten");
@@ -83,12 +84,41 @@ describe("custom product client", () => {
     expect(calls.filter((call) => call.url.endsWith("/api/products/illustration"))).toHaveLength(CUSTOM_RULES.illustrationsPerDay);
     expect(await client(() => json(404, { status: "error", code: "not-found" })).api.illustration("Cashewnoten")).toEqual({ status: "none" });
   });
+
+  it("does not count a rate-limited or failed drawing against the daily share", async () => {
+    const image = "data:image/webp;base64,UklGRg==";
+    let mode: "rate-limited" | "offline" | "error" | "ok" = "rate-limited";
+    const { api, calls } = client((url) => {
+      if (url.startsWith("data:")) return new Response(new Blob(["RIFF"], { type: "image/webp" }));
+      if (mode === "offline") return Promise.reject(new TypeError("offline"));
+      if (mode === "rate-limited") return json(429, { status: "error", code: "rate-limited" });
+      if (mode === "error") return json(500, { status: "error", code: "server" });
+      return json(200, { status: "ok", image });
+    });
+    expect(await api.illustration("Cashewnoten")).toEqual({ status: "retry" });
+    mode = "offline";
+    expect(await api.illustration("Cashewnoten")).toEqual({ status: "retry" });
+    mode = "error";
+    expect(await api.illustration("Cashewnoten")).toEqual({ status: "retry" });
+    mode = "ok";
+    for (let index = 0; index < CUSTOM_RULES.illustrationsPerDay; index += 1) {
+      expect((await api.illustration("Cashewnoten")).status).toBe("ok");
+    }
+    expect(await api.illustration("Cashewnoten")).toEqual({ status: "retry" });
+    expect(calls.filter((call) => call.url.endsWith("/api/products/illustration"))).toHaveLength(CUSTOM_RULES.illustrationsPerDay + 3);
+  });
 });
 
 describe("customWork", () => {
   it("lists each pending product once, then its drawing once the tidy-up is done", () => {
     let state = reducer(initialState, { type: "add-custom", name: "cashewnoten", itemId: crypto.randomUUID() });
-    expect(customWork(state)).toMatchObject({ normalize: [{ productId: "custom:cashewnoot", name: "Cashewnoten" }], illustrate: [], brand: [] });
+    expect(state.adventure!.items[0].illustration).toBe("pending");
+    expect(customWork(state)).toMatchObject({
+      lookup: ["cashewnoten"],
+      normalize: [{ productId: "custom:cashewnoot", name: "Cashewnoten" }],
+      illustrate: [],
+      brand: [],
+    });
     state = reducer(state, { type: "enrich-custom", productId: "custom:cashewnoot", result: { displayName: "Cashewnoten", canonicalName: "cashewnoot", category: "pantry" }, illustrations: true });
     expect(customWork(state)).toMatchObject({ normalize: [], illustrate: [{ productId: "custom:cashewnoot", name: "Cashewnoten" }] });
     state = reducer(state, { type: "set-illustration", productId: "custom:cashewnoot", illustrationId: "drawing-1" });

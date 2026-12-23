@@ -14,7 +14,7 @@ export type IllustrationOutcome = { status: "ok"; image: Blob } | { status: "non
 export const CUSTOM_RULES = {
   timeoutMs: 30_000,
   illustrationTimeoutMs: 90_000,
-  illustrationsPerDay: 8,
+  illustrationsPerDay: 50,
 };
 
 export type CustomProductDeps = {
@@ -114,12 +114,13 @@ export function createCustomProductClient(deps: CustomProductDeps) {
       if (!deps.online()) return { status: "retry" };
       const used = usedToday();
       if (used.count >= CUSTOM_RULES.illustrationsPerDay) return { status: "retry" };
-      deps.storage?.setItem(DEVICE_KEY, JSON.stringify({ day: used.day, count: used.count + 1 }));
       const reply = await post("/api/products/illustration", { name }, CUSTOM_RULES.illustrationTimeoutMs);
       if (!reply) return { status: "retry" };
       if (reply.status === 404) return { status: "none" };
       const image = reply.status === 200 ? reply.body?.image : undefined;
       if (typeof image !== "string" || !/^data:image\/(webp|png);base64,/.test(image)) return { status: "retry" };
+      // Count only a drawing the server actually accepted, so a 429 or a blip never burns the day's share.
+      deps.storage?.setItem(DEVICE_KEY, JSON.stringify({ day: used.day, count: used.count + 1 }));
       try {
         return { status: "ok", image: await (await deps.fetch(image)).blob() };
       } catch {
