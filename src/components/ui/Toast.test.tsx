@@ -33,4 +33,18 @@ describe("Toast undo action", () => {
     expect(screen.queryByTestId("toast-undo")).toBeNull();
     expect(screen.getByTestId("toast").textContent).toContain("Link gekopieerd!");
   });
+
+  it("can sit at the bottom so it stays off a search field", () => {
+    render(
+      <Toast
+        notice={{ id: 3, text: "Sucadelappen toegevoegd!", action: { label: "Ongedaan maken", run: vi.fn() } }}
+        onDismiss={vi.fn()}
+        placement="bottom"
+      />,
+    );
+    const toast = screen.getByTestId("toast");
+    expect(toast.getAttribute("data-placement")).toBe("bottom");
+    expect(toast.classList.contains("toast-bottom")).toBe(true);
+    expect(screen.getByRole("button", { name: "Ongedaan maken" })).toBeTruthy();
+  });
 });

@@ -22,7 +22,6 @@ import { usePullToRefresh } from "../../hooks/usePullToRefresh";
 import { markAppUsed } from "../install/installPrompt";
 import { PhotoFlow, type PhotoFlowHandle } from "../photo/PhotoFlow";
 import { activeSection } from "./sectionSpy";
-import { NewProductSheet, type NewProductChoice } from "./NewProductSheet";
 import { ForgetMineSheet } from "./ForgetMineSheet";
 import { ProductPreviewSheet } from "./ProductPreviewSheet";
 import { infoCorner, previewCategory, previewMine, previewName, previewPack, previewQuantity, type PreviewTarget } from "./productPreview";
@@ -188,9 +187,6 @@ export function AddScreen() {
   const reduced = useReducedMotion() ?? false;
   const headRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const [newName, setNewName] = useState<string | null>(null);
-  /** Keeps the sheet filled while it fades out. */
-  const [shown, setShown] = useState<{ name: string; token: number } | null>(null);
   const tabsRef = useRef<HTMLElement>(null);
   const [tabsOverflow, setTabsOverflow] = useState(false);
   useEffect(() => {
@@ -220,7 +216,7 @@ export function AddScreen() {
     navigate(".", { replace: true, state: null });
   }, [location.state, dispatch, navigate]);
   const { notice, show, dismiss } = useNotice();
-  const sheetOpen = newName !== null || pasteOpen || pickingStore || preview !== null || forgetConfirm !== null;
+  const sheetOpen = pasteOpen || pickingStore || preview !== null || forgetConfirm !== null;
   const onPullRefresh = useCallback(async () => {
     const eans = collectRefreshEans(mine, adventure);
     const [result] = await Promise.all([
@@ -434,19 +430,6 @@ export function AddScreen() {
     return <ItemArt item={target.item} />;
   }
 
-  /** What the sheet already found goes straight onto the new item, so the background tidy-up has nothing left to ask. */
-  function confirmCustom(name: string, { tidy, answer }: NewProductChoice) {
-    const productId = customProductId(name);
-    addCustom(name);
-    const branded = answer?.classification === "branded" && answer.brand ? answer : null;
-    if (branded) dispatch({ type: "brand-custom", productId, brand: branded.brand!, category: branded.category });
-    else if (tidy.status === "brand") dispatch({ type: "brand-custom", productId, brand: tidy.brand });
-    else if (tidy.status === "ok") dispatch({ type: "enrich-custom", productId, result: tidy.enrichment, illustrations: tidy.illustrations });
-    setNewName(null);
-    setQuery("");
-    searchRef.current?.focus();
-  }
-
   function addCustom(name: string) {
     const productId = customProductId(name);
     const key = mineKey({ name, kind: "custom_generic", productId });
@@ -465,6 +448,9 @@ export function AddScreen() {
         if (!remembered) dispatch({ type: "forget-mine", key });
       },
     });
+    setQuery("");
+    setSearchOpen(true);
+    searchRef.current?.focus();
   }
 
   function recognize() {
@@ -614,6 +600,11 @@ export function AddScreen() {
               autoComplete="off"
               type="search"
               aria-label="Zoek een product"
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || !custom) return;
+                event.preventDefault();
+                addCustom(custom);
+              }}
             />
           </label>
           <PhotoButton
@@ -669,10 +660,7 @@ export function AddScreen() {
               data-testid="add-custom"
               whileTap={{ scale: 0.94 }}
               transition={{ duration: 0.09 }}
-              onClick={() => {
-                setNewName(custom);
-                setShown((current) => ({ name: custom, token: (current?.token ?? 0) + 1 }));
-              }}
+              onClick={() => addCustom(custom)}
             >
               <span className="card-art add-custom-art" aria-hidden="true">
                 <svg viewBox="0 0 24 24">
@@ -728,10 +716,6 @@ export function AddScreen() {
           )}
         </PressButton>
       </div>
-
-      <Sheet open={newName !== null} onClose={() => setNewName(null)} label="Nieuw product">
-        {shown && <NewProductSheet key={shown.token} name={shown.name} onAdd={(choice) => confirmCustom(shown.name, choice)} />}
-      </Sheet>
 
       <Sheet open={pasteOpen} onClose={() => setPasteOpen(false)} label="Lijst plakken">
         <h2>Plak je lijst</h2>
@@ -853,7 +837,7 @@ export function AddScreen() {
           buzz(8);
         }}
       />
-      <Toast notice={notice} onDismiss={dismiss} />
+      <Toast notice={notice} onDismiss={dismiss} placement="bottom" />
     </main>
   );
 }

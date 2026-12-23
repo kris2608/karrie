@@ -201,10 +201,10 @@ const illustrationStore = pgPool ? createPgIllustrationStore(pgPool) : createMem
 
 /** Paid per picture; on whenever OPENAI_API_KEY is set, unless ILLUSTRATIONS_ENABLED is false or 0. */
 const illustrationLimits = createLimits({
-  perIpPerHour: number("ILLUSTRATION_LIMIT_PER_IP_HOUR", 5),
-  perIpPerDay: number("ILLUSTRATION_LIMIT_PER_IP_DAY", 10),
+  perIpPerHour: number("ILLUSTRATION_LIMIT_PER_IP_HOUR", 50),
+  perIpPerDay: number("ILLUSTRATION_LIMIT_PER_IP_DAY", 50),
   dailyRequests: number("ILLUSTRATION_LIMIT_DAILY_REQUESTS", 100),
-  dailyBudgetUsd: number("ILLUSTRATION_DAILY_BUDGET_USD", 1),
+  dailyBudgetUsd: number("ILLUSTRATION_DAILY_BUDGET_USD", 2),
   inputUsdPerMTok: 0,
   cachedInputUsdPerMTok: 0,
   outputUsdPerMTok: 0,

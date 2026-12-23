@@ -379,6 +379,7 @@ function customEntry(name: string): SavedItem {
     imageKind: "generic",
     createdAt: Date.now(),
     enrichment: { status: "pending", tries: 0 },
+    illustration: "pending",
   };
 }
 
@@ -894,10 +895,17 @@ export function reducer(state: AppState, action: Action): AppState {
         if (action.result) {
           const next = enriched(item, action.result);
           const wantsDrawing = action.illustrations && !next.illustrationId && !action.result.drawing;
-          return wantsDrawing ? { ...next, illustration: "pending" } : next;
+          if (wantsDrawing) return { ...next, illustration: "pending" };
+          if (next.illustration === "pending" && !next.illustrationId) return { ...next, illustration: "none" };
+          return next;
         }
         const tries = item.enrichment.tries + 1;
-        return { ...item, enrichment: { status: action.final || tries >= ENRICH_TRIES ? "failed" : "pending", tries, at: Date.now() } };
+        const failed = action.final || tries >= ENRICH_TRIES;
+        return {
+          ...item,
+          enrichment: { status: failed ? "failed" : "pending", tries, at: Date.now() },
+          ...(failed && item.illustration === "pending" && !item.illustrationId ? { illustration: "none" as const } : {}),
+        };
       });
     case "brand-custom": {
       const brand = action.brand.trim().slice(0, 40);
@@ -907,7 +915,13 @@ export function reducer(state: AppState, action: Action): AppState {
         if (item.brand === brand && !untouched) return item;
         const mayMove = untouched && item.categorySource !== "parent" && action.category && action.category !== item.category;
         const moved = mayMove ? { category: action.category!, icon: categoryIcon(action.category!) } : {};
-        return { ...item, brand, ...moved, enrichment: { status: "done" as const, tries: item.enrichment?.tries ?? 0, at: Date.now() } };
+        return {
+          ...item,
+          brand,
+          ...moved,
+          enrichment: { status: "done" as const, tries: item.enrichment?.tries ?? 0, at: Date.now() },
+          ...(item.illustration === "pending" && !item.illustrationId ? { illustration: "none" as const } : {}),
+        };
       });
     }
     case "choose-name-photo":

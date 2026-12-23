@@ -843,6 +843,15 @@ h1, h2, p { margin: 0; }
     top: calc(var(--safe-top) + var(--space-3) + 52px);
   }
 }
+/* Toevoegen: sit above the dock (and the keyboard) so the search field stays free. */
+.toast-bottom,
+.toast-action.toast-bottom {
+  top: auto;
+  bottom: max(
+    calc(var(--dock-h) + var(--space-2)),
+    calc(var(--keyboard-inset, 0px) + var(--safe-bottom) + var(--space-3))
+  );
+}
 
 /* Sheet and settings */
 
