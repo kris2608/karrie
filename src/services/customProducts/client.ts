@@ -9,12 +9,14 @@ export type NormalizeOutcome =
   | { status: "refused"; brand?: boolean }
   | { status: "retry" };
 
-export type IllustrationOutcome = { status: "ok"; image: Blob } | { status: "none" } | { status: "retry" };
+export type IllustrationOutcome = { status: "ok"; image: Blob } | { status: "none" } | { status: "busy" } | { status: "retry" };
 
 export const CUSTOM_RULES = {
   timeoutMs: 30_000,
   illustrationTimeoutMs: 90_000,
   illustrationsPerDay: 50,
+  /** Matches the server's ILLUSTRATION_MAX_CONCURRENT default. */
+  illustrationConcurrency: 2,
 };
 
 export type CustomProductDeps = {
@@ -98,6 +100,23 @@ export function createCustomProductClient(deps: CustomProductDeps) {
   /** The add sheet and the background tidy-up may ask for the same name at once; they share one request. */
   const running = new Map<string, Promise<NormalizeOutcome>>();
 
+  /** The server draws at most two pictures at once; extra calls wait here instead of bouncing off 503 busy. */
+  let illustrationActive = 0;
+  const illustrationWaiters: Array<() => void> = [];
+
+  async function withIllustrationSlot<T>(run: () => Promise<T>): Promise<T> {
+    while (illustrationActive >= CUSTOM_RULES.illustrationConcurrency) {
+      await new Promise<void>((resolve) => illustrationWaiters.push(resolve));
+    }
+    illustrationActive += 1;
+    try {
+      return await run();
+    } finally {
+      illustrationActive -= 1;
+      illustrationWaiters.shift()?.();
+    }
+  }
+
   return {
     online: deps.online,
 
@@ -111,21 +130,24 @@ export function createCustomProductClient(deps: CustomProductDeps) {
 
     /** A Karrie-style drawing for a product the server knows; "none" when drawings are off or the device used its share today. */
     async illustration(name: string): Promise<IllustrationOutcome> {
-      if (!deps.online()) return { status: "retry" };
-      const used = usedToday();
-      if (used.count >= CUSTOM_RULES.illustrationsPerDay) return { status: "retry" };
-      const reply = await post("/api/products/illustration", { name }, CUSTOM_RULES.illustrationTimeoutMs);
-      if (!reply) return { status: "retry" };
-      if (reply.status === 404) return { status: "none" };
-      const image = reply.status === 200 ? reply.body?.image : undefined;
-      if (typeof image !== "string" || !/^data:image\/(webp|png);base64,/.test(image)) return { status: "retry" };
-      // Count only a drawing the server actually accepted, so a 429 or a blip never burns the day's share.
-      deps.storage?.setItem(DEVICE_KEY, JSON.stringify({ day: used.day, count: used.count + 1 }));
-      try {
-        return { status: "ok", image: await (await deps.fetch(image)).blob() };
-      } catch {
-        return { status: "retry" };
-      }
+      return withIllustrationSlot(async () => {
+        if (!deps.online()) return { status: "retry" };
+        const used = usedToday();
+        if (used.count >= CUSTOM_RULES.illustrationsPerDay) return { status: "retry" };
+        const reply = await post("/api/products/illustration", { name }, CUSTOM_RULES.illustrationTimeoutMs);
+        if (!reply) return { status: "retry" };
+        if (reply.status === 404) return { status: "none" };
+        if (reply.status === 503 && reply.body?.code === "busy") return { status: "busy" };
+        const image = reply.status === 200 ? reply.body?.image : undefined;
+        if (typeof image !== "string" || !/^data:image\/(webp|png);base64,/.test(image)) return { status: "retry" };
+        // Count only a drawing the server actually accepted, so a 429, 503 or a blip never burns the day's share.
+        deps.storage?.setItem(DEVICE_KEY, JSON.stringify({ day: used.day, count: used.count + 1 }));
+        try {
+          return { status: "ok", image: await (await deps.fetch(image)).blob() };
+        } catch {
+          return { status: "retry" };
+        }
+      });
     },
   };
 }
