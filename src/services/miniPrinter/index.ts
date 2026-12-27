@@ -1,11 +1,7 @@
 export {
-  BLE_BAND_DELAY_MS,
   BLE_CHUNK_DELAY_MS,
   BLE_CHUNK_SIZE,
   BLE_STEP_DELAY_MS,
-  BLANK_GAP_MIN_ROWS,
-  MAX_FEED_DOTS,
-  MAX_RASTER_ROWS,
   OPTIONAL_PRINTER_SERVICES,
   PRINTER_BYTES_PER_ROW,
   PRINTER_WIDTH_PX,
@@ -30,16 +26,11 @@ export {
 } from "./client";
 export { formatPrinterPayload, describeStatusByte } from "./notify";
 export {
-  buildFeedDotsCommands,
   buildFeedSteps,
   buildPrintSteps,
-  buildRasterBandSteps,
   buildRasterCommand,
   chunkBytes,
-  collectInkBands,
-  isBlankRasterRow,
   PRINTER_PROTOCOL_OPTIONS,
-  splitRasterCommands,
   type PrinterProtocol,
   type PrintStep,
 } from "./protocol";

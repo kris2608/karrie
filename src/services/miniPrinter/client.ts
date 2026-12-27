@@ -233,7 +233,7 @@ async function writeSteps(
   for (const item of steps) {
     rememberNotify(item.label, onNotify);
     sent += await writeBytes(characteristic, item.bytes, sleep, state, onNotify, onProgress, sent, total);
-    await sleep(item.pauseMs ?? BLE_STEP_DELAY_MS);
+    await sleep(BLE_STEP_DELAY_MS);
   }
 }
 
