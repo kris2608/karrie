@@ -50,6 +50,6 @@ describe("review dock button balance", () => {
     expect(fab).toMatch(/bottom:\s*calc\(var\(--safe-bottom\) \+ 88px\)/);
     expect(bodiesFor(".sheet").join("\n")).toMatch(/z-index:\s*30/);
     expect(bodiesFor(".dock-fixed").join("\n")).toMatch(/z-index:\s*10/);
-    expect(bodiesFor(".screen-review").join("\n")).toMatch(/padding-bottom:\s*calc\(var\(--safe-bottom\) \+ 176px\)/);
+    expect(bodiesFor(".screen-review").join("\n")).toMatch(/padding-bottom:\s*calc\(var\(--safe-bottom\) \+ 248px\)/);
   });
 });

@@ -47,7 +47,7 @@ describe("drawTestReceipt", () => {
     for (const item of TEST_RECEIPT_ITEMS) expect(ctx.texts).toContain(item);
     expect(PRINTER_WIDTH_PX).toBe(384);
     expect(TEST_RECEIPT_HEIGHT).toBeGreaterThanOrEqual(200);
-    expect(TEST_RECEIPT_HEIGHT).toBeLessThanOrEqual(220);
+    expect(TEST_RECEIPT_HEIGHT).toBeLessThanOrEqual(240);
   });
 
   it("uses a light dashed frame instead of a thick full-width rule", () => {

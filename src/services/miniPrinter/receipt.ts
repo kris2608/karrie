@@ -4,8 +4,8 @@ export const TEST_RECEIPT_TITLE = "KARRIE";
 export const TEST_RECEIPT_SUBTITLE = "Testprint gelukt!";
 export const TEST_RECEIPT_ITEMS = ["Bananen", "Melk"] as const;
 
-/** Compact slip so 20-byte BLE chunks finish in about 6–8 seconds. */
-export const TEST_RECEIPT_HEIGHT = 216;
+/** Compact slip so 20-byte BLE chunks finish quickly, with room under the dashed frame. */
+export const TEST_RECEIPT_HEIGHT = 228;
 
 export function formatReceiptTimestamp(now: Date): string {
   return new Intl.DateTimeFormat("nl-NL", {
@@ -47,7 +47,7 @@ export function drawTestReceipt(ctx: CanvasRenderingContext2D, now: Date): void 
   ctx.strokeStyle = "#000";
   ctx.lineWidth = 1;
   ctx.setLineDash([4, 6]);
-  ctx.strokeRect(12, 12, width - 24, height - 24);
+  ctx.strokeRect(12, 12, width - 24, height - 28);
   ctx.restore();
 
   ctx.fillStyle = "#000";
@@ -75,7 +75,7 @@ export function drawTestReceipt(ctx: CanvasRenderingContext2D, now: Date): void 
 
   ctx.textAlign = "center";
   ctx.font = "700 14px Nunito, 'Trebuchet MS', sans-serif";
-  ctx.fillText("58 mm · 384 px", width / 2, 198);
+  ctx.fillText("58 mm · 384 px", width / 2, 196);
 }
 
 export async function renderTestReceiptCanvas(now = new Date()): Promise<HTMLCanvasElement> {

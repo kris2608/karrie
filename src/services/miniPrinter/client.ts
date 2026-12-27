@@ -11,10 +11,24 @@ import { dataViewToBytes, formatPrinterPayload } from "./notify";
 import { buildFeedSteps, buildPrintSteps, chunkBytes, type PrinterProtocol, type PrintStep } from "./protocol";
 import { canvasToPrinterRaster, type PackedRaster } from "./raster";
 import { renderTestReceiptCanvas } from "./receipt";
+import { readSavedPrinterProtocol } from "./protocolPreference";
+import {
+  renderShoppingListReceiptCanvas,
+  shoppingListPrintStore,
+  shoppingListPrintTitle,
+  shoppingReceiptItemsFromAdventure,
+  type ShoppingReceiptInput,
+} from "./shoppingReceipt";
+import type { Adventure } from "../../domain/types";
 
 export type PrintProgress = {
   sent: number;
   total: number;
+};
+
+export type PrintJobProgress = {
+  stage: "connecting" | "printing" | "done";
+  percent: number;
 };
 
 export type MiniPrinterSession = {
@@ -58,6 +72,11 @@ function defaultSleep(ms: number): Promise<void> {
 
 export function isWebBluetoothSupported(): boolean {
   return typeof navigator !== "undefined" && typeof navigator.bluetooth?.requestDevice === "function";
+}
+
+/** Shopping-list print is offered only when Web Bluetooth can actually run. */
+export function isMiniPrinterSupported(): boolean {
+  return isWebBluetoothSupported() && isSecureBluetoothContext();
 }
 
 export function isSecureBluetoothContext(): boolean {
@@ -214,7 +233,7 @@ async function writeSteps(
   for (const item of steps) {
     rememberNotify(item.label, onNotify);
     sent += await writeBytes(characteristic, item.bytes, sleep, state, onNotify, onProgress, sent, total);
-    await sleep(BLE_STEP_DELAY_MS);
+    await sleep(item.pauseMs ?? BLE_STEP_DELAY_MS);
   }
 }
 
@@ -363,6 +382,55 @@ export async function printTestReceipt(
 
 export async function feedTestPaper(session: MiniPrinterSession, protocol: PrinterProtocol): Promise<void> {
   await session.feedPaper(protocol);
+}
+
+export type PrintShoppingListOptions = {
+  protocol?: PrinterProtocol;
+  bluetooth?: Bluetooth;
+  sleep?: (ms: number) => Promise<void>;
+  onProgress?: (progress: PrintJobProgress) => void;
+  now?: Date;
+  offers?: ReadonlyMap<string, boolean>;
+};
+
+function reportJobProgress(
+  onProgress: ((progress: PrintJobProgress) => void) | undefined,
+  stage: PrintJobProgress["stage"],
+  percent: number,
+): void {
+  onProgress?.({ stage, percent: Math.max(0, Math.min(100, Math.round(percent))) });
+}
+
+/** Connect if needed, render the active shopping list, and print it on the mini printer. */
+export async function printShoppingList(
+  adventure: Pick<Adventure, "name" | "store" | "retailer" | "items" | "categoryOrder">,
+  options: PrintShoppingListOptions = {},
+): Promise<void> {
+  const protocol = options.protocol ?? readSavedPrinterProtocol();
+  const onProgress = options.onProgress;
+  reportJobProgress(onProgress, "connecting", 0);
+
+  let session = currentMiniPrinter();
+  if (!session) {
+    session = await connectMiniPrinter({
+      bluetooth: options.bluetooth,
+      sleep: options.sleep,
+    });
+  }
+
+  reportJobProgress(onProgress, "printing", 4);
+  const input: ShoppingReceiptInput = {
+    title: shoppingListPrintTitle(adventure),
+    store: shoppingListPrintStore(adventure),
+    items: shoppingReceiptItemsFromAdventure(adventure, options.offers),
+    now: options.now,
+  };
+  const canvas = await renderShoppingListReceiptCanvas(input);
+  await session.printCanvas(canvas, protocol, ({ sent, total }) => {
+    const ratio = total === 0 ? 1 : sent / total;
+    reportJobProgress(onProgress, "printing", 4 + ratio * 95);
+  });
+  reportJobProgress(onProgress, "done", 100);
 }
 
 /** Test helper: drop the in-memory session between unit tests. */
