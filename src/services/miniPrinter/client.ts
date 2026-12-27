@@ -1,6 +1,8 @@
 import {
   BLE_CHUNK_DELAY_MS,
   BLE_CHUNK_SIZE,
+  BLE_CHUNK_SIZE_LADDER,
+  BLE_RASTER_CHUNK_SIZE,
   BLE_STEP_DELAY_MS,
   CMD_QUERY_ALL_INFO,
   CMD_QUERY_BATTERY,
@@ -19,7 +21,7 @@ import {
   readSavedPrinterHealth,
   savePrinterHealth,
 } from "./printerStatus";
-import { buildFeedSteps, buildPrintSteps, chunkBytes, type PrinterProtocol, type PrintStep } from "./protocol";
+import { buildFeedSteps, buildPrintSteps, type PrinterProtocol, type PrintStep } from "./protocol";
 import { canvasToPrinterRaster, type PackedRaster } from "./raster";
 import { renderTestReceiptCanvas } from "./receipt";
 import { clearMiniPrinterPairing, markMiniPrinterPaired, readPairedPrinter } from "./printerPairing";
@@ -94,6 +96,8 @@ type WriteMode = "writeWithoutResponse" | "writeValueWithResponse" | "writeValue
 type WriteState = {
   forceWithResponse: boolean;
   loggedMode: WriteMode | null;
+  chunkSize: number;
+  isConnected: () => boolean;
 };
 
 let activeSession: MiniPrinterSession | null = null;
@@ -208,6 +212,44 @@ function isNotSupportedError(error: unknown): boolean {
   return error instanceof DOMException && error.name === "NotSupportedError";
 }
 
+function errorName(error: unknown): string | null {
+  if (error instanceof DOMException) return error.name;
+  if (error instanceof Error) return error.name;
+  return null;
+}
+
+function isNetworkDisconnectError(error: unknown): boolean {
+  return errorName(error) === "NetworkError";
+}
+
+/** Size / MTU rejections. Disconnects stay fatal and never enter the chunk ladder. */
+function isChunkSizeError(error: unknown): boolean {
+  const name = errorName(error);
+  return name === "NotSupportedError" || name === "InvalidModificationError" || name === "RangeError" || name === "TypeError";
+}
+
+function canStepDownChunk(error: unknown, chunkLength: number, state: WriteState): boolean {
+  if (chunkLength <= BLE_CHUNK_SIZE) return false;
+  if (state.chunkSize <= BLE_CHUNK_SIZE) return false;
+  if (!state.isConnected()) return false;
+  if (isNetworkDisconnectError(error)) return false;
+  return isChunkSizeError(error);
+}
+
+function nextSmallerChunkSize(current: number): number | null {
+  for (const size of BLE_CHUNK_SIZE_LADDER) {
+    if (size < current) return size;
+  }
+  return current > BLE_CHUNK_SIZE ? BLE_CHUNK_SIZE : null;
+}
+
+function formatWriteError(error: unknown): string {
+  const diagnostic = formatBluetoothDiagnostic(error);
+  if (diagnostic) return diagnostic;
+  if (error instanceof Error) return `${error.name}: ${error.message}`;
+  return "onbekende fout";
+}
+
 function canWriteWithoutResponse(characteristic: BluetoothRemoteGATTCharacteristic): boolean {
   return characteristic.properties.writeWithoutResponse && typeof characteristic.writeValueWithoutResponse === "function";
 }
@@ -244,6 +286,9 @@ async function writeChunk(
       logWriteMode(state, "writeWithoutResponse", onNotify);
       return;
     } catch (error) {
+      // Oversized packets step down the chunk ladder first so a 20-byte retry can
+      // keep writeWithoutResponse instead of forcing write-with-response.
+      if (canStepDownChunk(error, chunk.byteLength, state)) throw error;
       if (!isNotSupportedError(error)) {
         rememberBluetoothDiagnostic(error, onNotify);
         throw error;
@@ -260,6 +305,7 @@ async function writeChunk(
     const mode = await writeWithResponse(characteristic, payload);
     logWriteMode(state, mode, onNotify);
   } catch (error) {
+    if (canStepDownChunk(error, chunk.byteLength, state)) throw error;
     rememberBluetoothDiagnostic(error, onNotify);
     throw error;
   }
@@ -275,16 +321,31 @@ async function writeBytes(
   progressOffset = 0,
   progressTotal?: number,
 ): Promise<number> {
-  const chunks = chunkBytes(data, BLE_CHUNK_SIZE);
-  const total = progressTotal ?? chunks.length;
-  for (let index = 0; index < chunks.length; index += 1) {
-    const chunk = chunks[index];
-    if (!chunk) continue;
-    await writeChunk(characteristic, chunk, state, onNotify);
-    onProgress?.({ sent: progressOffset + index + 1, total });
-    if (index < chunks.length - 1) await sleep(BLE_CHUNK_DELAY_MS);
+  const total = progressTotal ?? data.length;
+  let offset = 0;
+  while (offset < data.length) {
+    const chunkSize = Math.max(BLE_CHUNK_SIZE, state.chunkSize);
+    const end = Math.min(offset + chunkSize, data.length);
+    const chunk = data.subarray(offset, end);
+    try {
+      await writeChunk(characteristic, chunk, state, onNotify);
+    } catch (error) {
+      const nextSize = nextSmallerChunkSize(state.chunkSize);
+      if (nextSize != null && canStepDownChunk(error, chunk.byteLength, state)) {
+        rememberNotify(
+          `BLE-chunk ${state.chunkSize} bytes geweigerd (${formatWriteError(error)}); val terug op ${nextSize} bytes.`,
+          onNotify,
+        );
+        state.chunkSize = nextSize;
+        continue;
+      }
+      throw error;
+    }
+    offset = end;
+    onProgress?.({ sent: progressOffset + offset, total });
+    if (offset < data.length) await sleep(BLE_CHUNK_DELAY_MS);
   }
-  return chunks.length;
+  return data.length;
 }
 
 async function writeSteps(
@@ -295,7 +356,7 @@ async function writeSteps(
   onNotify?: (line: string) => void,
   onProgress?: (progress: PrintProgress) => void,
 ): Promise<void> {
-  const total = steps.reduce((sum, item) => sum + chunkBytes(item.bytes, BLE_CHUNK_SIZE).length, 0);
+  const total = steps.reduce((sum, item) => sum + item.bytes.length, 0);
   let sent = 0;
   for (const item of steps) {
     rememberNotify(item.label, onNotify);
@@ -471,7 +532,12 @@ function createSession(
   sleep: (ms: number) => Promise<void>,
   onNotify?: (line: string) => void,
 ): MiniPrinterSession {
-  const writeState: WriteState = { forceWithResponse: false, loggedMode: null };
+  const writeState: WriteState = {
+    forceWithResponse: false,
+    loggedMode: null,
+    chunkSize: BLE_RASTER_CHUNK_SIZE,
+    isConnected: () => Boolean(device.gatt?.connected),
+  };
   const session: MiniPrinterSession = {
     id: device.id,
     name: device.name?.trim() || "Mini-printer",

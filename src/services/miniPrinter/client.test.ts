@@ -16,6 +16,7 @@ import {
 import {
   BLE_CHUNK_DELAY_MS,
   BLE_CHUNK_SIZE,
+  BLE_RASTER_CHUNK_SIZE,
   BLE_STEP_DELAY_MS,
   CHAR_FF01_NOTIFY,
   CHAR_FF02_WRITE,
@@ -289,15 +290,17 @@ describe("connectMiniPrinter", () => {
     expect(written.some((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a && chunk[2] === 0x80)).toBe(true);
     expect(written.filter((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a)).toHaveLength(1);
     expect([...written.at(-1)!]).toEqual([0x10, 0xff, 0xf1, 0x45]);
-    expect(written.every((chunk) => chunk.length <= BLE_CHUNK_SIZE)).toBe(true);
+    expect(written.every((chunk) => chunk.length <= BLE_RASTER_CHUNK_SIZE)).toBe(true);
     expect(BLE_CHUNK_DELAY_MS).toBe(15);
+    expect(BLE_RASTER_CHUNK_SIZE).toBe(96);
     expect(sleep).toHaveBeenCalledWith(BLE_STEP_DELAY_MS);
     expect(sleep).toHaveBeenCalledWith(BLE_CHUNK_DELAY_MS);
     const rasterChunks = written.slice(3, -2);
     const rasterBytes = Uint8Array.from(rasterChunks.flatMap((chunk) => [...chunk]));
     expect([...rasterBytes.subarray(0, 8)]).toEqual([0x1d, 0x76, 0x30, 0x00, 0x30, 0x00, 0x03, 0x00]);
     expect(rasterBytes).toHaveLength(8 + 48 * 3);
-    expect(rasterChunks.every((chunk) => chunk.length <= BLE_CHUNK_SIZE)).toBe(true);
+    expect(rasterChunks.every((chunk) => chunk.length <= BLE_RASTER_CHUNK_SIZE)).toBe(true);
+    expect(rasterChunks.some((chunk) => chunk.length > BLE_CHUNK_SIZE)).toBe(true);
     expect(rasterBytes.some((byte, index) => byte === 0x1b && rasterBytes[index + 1] === 0x4a)).toBe(false);
     expect(recentPrinterMessages()).toEqual(
       expect.arrayContaining([
@@ -311,7 +314,7 @@ describe("connectMiniPrinter", () => {
     expect(recentPrinterMessages().some((line) => /^Stap: raster \(\d+ chunks\)$/.test(line))).toBe(true);
   });
 
-  it("keeps a tall gapped raster in one GS v 0 and reports progress across 20-byte chunks", async () => {
+  it("keeps a tall gapped raster in one GS v 0 and reports progress across 96-byte chunks", async () => {
     const written: Written = [];
     const { bluetooth } = mockPrinter(written);
     const sleep = vi.fn(async () => undefined);
@@ -328,16 +331,19 @@ describe("connectMiniPrinter", () => {
     });
     const rasterChunks = written.slice(3, -2);
     const rasterBytes = Uint8Array.from(rasterChunks.flatMap((chunk) => [...chunk]));
+    const totalBytes = written.reduce((sum, chunk) => sum + chunk.length, 0);
     expect([...rasterBytes.subarray(0, 8)]).toEqual([0x1d, 0x76, 0x30, 0x00, 0x30, 0x00, height & 0xff, (height >> 8) & 0xff]);
     expect(rasterBytes).toHaveLength(8 + bytes.length);
     expect(written.filter((chunk) => chunk[0] === 0x1d && chunk[1] === 0x76)).toHaveLength(1);
     expect(written.filter((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a)).toHaveLength(1);
     expect(written.some((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a && chunk[2] === 0x80)).toBe(true);
     expect(rasterChunks.length).toBeGreaterThan(1);
-    expect(rasterChunks.every((chunk) => chunk.length <= BLE_CHUNK_SIZE)).toBe(true);
+    expect(rasterChunks.every((chunk) => chunk.length <= BLE_RASTER_CHUNK_SIZE)).toBe(true);
+    expect(rasterChunks[0]).toHaveLength(BLE_RASTER_CHUNK_SIZE);
     expect(progress.length).toBe(written.length);
-    expect(progress.at(-1)).toEqual({ sent: written.length, total: written.length });
+    expect(progress.at(-1)).toEqual({ sent: totalBytes, total: totalBytes });
     expect(progress[4]?.sent).toBeGreaterThan(progress[3]?.sent ?? 0);
+    expect(progress.every((item, index) => index === 0 || item.sent >= (progress[index - 1]?.sent ?? 0))).toBe(true);
     expect(sleep.mock.calls.filter((call) => call[0] === BLE_CHUNK_DELAY_MS).length).toBe(rasterChunks.length - 1);
     expect(sleep.mock.calls.filter((call) => call[0] === BLE_STEP_DELAY_MS).length).toBe(6);
   });
@@ -382,6 +388,148 @@ describe("connectMiniPrinter", () => {
         "Schrijfmodus: writeValueWithResponse",
       ]),
     );
+  });
+
+  it("sends a fast raster with 96-byte chunks and 15 ms pacing", async () => {
+    const written: Written = [];
+    const { bluetooth } = mockPrinter(written);
+    const sleep = vi.fn(async () => undefined);
+    const session = await connectMiniPrinter({ bluetooth, sleep, commandTimeoutMs: 40 });
+    written.length = 0;
+    sleep.mockClear();
+    const height = 8;
+    const bytes = Uint8Array.from({ length: 48 * height }, (_, index) => index & 0xff);
+    await session.printRaster({ width: 384, height, bytesPerRow: 48, bytes }, "lujiang");
+    const rasterChunks = written.slice(3, -2);
+    const rasterBytes = Uint8Array.from(rasterChunks.flatMap((chunk) => [...chunk]));
+    expect(rasterChunks[0]).toHaveLength(BLE_RASTER_CHUNK_SIZE);
+    expect(rasterChunks.every((chunk) => chunk.length <= BLE_RASTER_CHUNK_SIZE)).toBe(true);
+    expect([...rasterBytes.subarray(0, 8)]).toEqual([0x1d, 0x76, 0x30, 0x00, 0x30, 0x00, height, 0x00]);
+    expect([...rasterBytes.subarray(8)]).toEqual([...bytes]);
+    expect(sleep.mock.calls.filter((call) => call[0] === BLE_CHUNK_DELAY_MS)).toHaveLength(rasterChunks.length - 1);
+    expect([...written[0]!]).toEqual([0x10, 0xff, 0xf1, 0x03]);
+    expect([...written.at(-1)!]).toEqual([0x10, 0xff, 0xf1, 0x45]);
+  });
+
+  it("steps 96-byte writes down to 64 without dropping or duplicating raster bytes", async () => {
+    const written: Written = [];
+    const withResponse = vi.fn(async (value: BufferSource) => {
+      written.push(bytesFrom(value));
+    });
+    const withoutResponse = vi.fn(async (value: BufferSource) => {
+      const bytes = bytesFrom(value);
+      if (bytes.byteLength > 64) {
+        throw new RangeError("Value is larger than the maximum allowed length.");
+      }
+      written.push(bytes);
+    });
+    const { bluetooth } = mockPrinter(written, { withoutResponse, withResponse });
+    const sleep = vi.fn(async () => undefined);
+    const session = await connectMiniPrinter({ bluetooth, sleep, commandTimeoutMs: 40 });
+    written.length = 0;
+    withoutResponse.mockClear();
+    withResponse.mockClear();
+    const height = 6;
+    const bytes = Uint8Array.from({ length: 48 * height }, (_, index) => (index * 3) & 0xff);
+    const progress: Array<{ sent: number; total: number }> = [];
+    await session.printRaster({ width: 384, height, bytesPerRow: 48, bytes }, "lujiang", (item) => {
+      progress.push(item);
+    });
+    const rasterChunks = written.slice(3, -2);
+    const rasterBytes = Uint8Array.from(rasterChunks.flatMap((chunk) => [...chunk]));
+    expect(withoutResponse.mock.calls.some((call) => bytesFrom(call[0] as BufferSource).byteLength === BLE_RASTER_CHUNK_SIZE)).toBe(true);
+    expect(rasterChunks.every((chunk) => chunk.length <= 64)).toBe(true);
+    expect(rasterChunks.some((chunk) => chunk.length === 64)).toBe(true);
+    expect(withResponse).not.toHaveBeenCalled();
+    expect([...rasterBytes.subarray(8)]).toEqual([...bytes]);
+    expect(rasterBytes).toHaveLength(8 + bytes.length);
+    expect(progress.every((item, index) => index === 0 || item.sent >= (progress[index - 1]?.sent ?? 0))).toBe(true);
+    expect(progress.at(-1)?.sent).toBe(progress.at(-1)?.total);
+    expect(recentPrinterMessages().some((line) => line.includes("val terug op 64 bytes"))).toBe(true);
+  });
+
+  it("steps 96 -> 64 -> 20 when larger writeWithoutResponse packets keep failing", async () => {
+    const written: Written = [];
+    const withResponse = vi.fn(async (value: BufferSource) => {
+      written.push(bytesFrom(value));
+    });
+    const withoutResponse = vi.fn(async (value: BufferSource) => {
+      const bytes = bytesFrom(value);
+      if (bytes.byteLength > BLE_CHUNK_SIZE) {
+        throw new DOMException("GATT operation not permitted.", "NotSupportedError");
+      }
+      written.push(bytes);
+    });
+    const { bluetooth } = mockPrinter(written, { withoutResponse, withResponse });
+    const sleep = vi.fn(async () => undefined);
+    const session = await connectMiniPrinter({ bluetooth, sleep, commandTimeoutMs: 40 });
+    written.length = 0;
+    withoutResponse.mockClear();
+    withResponse.mockClear();
+    const height = 5;
+    const bytes = Uint8Array.from({ length: 48 * height }, (_, index) => (255 - index) & 0xff);
+    await session.printRaster({ width: 384, height, bytesPerRow: 48, bytes }, "lujiang");
+    const rasterChunks = written.slice(3, -2);
+    const rasterBytes = Uint8Array.from(rasterChunks.flatMap((chunk) => [...chunk]));
+    expect(withoutResponse.mock.calls.some((call) => bytesFrom(call[0] as BufferSource).byteLength > 64)).toBe(true);
+    expect(withoutResponse.mock.calls.some((call) => {
+      const length = bytesFrom(call[0] as BufferSource).byteLength;
+      return length > BLE_CHUNK_SIZE && length <= 64;
+    })).toBe(true);
+    expect(rasterChunks.every((chunk) => chunk.length <= BLE_CHUNK_SIZE)).toBe(true);
+    expect(withResponse).not.toHaveBeenCalled();
+    expect([...written[0]!]).toEqual([0x10, 0xff, 0xf1, 0x03]);
+    expect([...rasterBytes.subarray(0, 8)]).toEqual([0x1d, 0x76, 0x30, 0x00, 0x30, 0x00, height, 0x00]);
+    expect([...rasterBytes.subarray(8)]).toEqual([...bytes]);
+    expect([...written.at(-1)!]).toEqual([0x10, 0xff, 0xf1, 0x45]);
+    expect(recentPrinterMessages().some((line) => line.includes("val terug op 64 bytes"))).toBe(true);
+    expect(recentPrinterMessages().some((line) => line.includes("val terug op 20 bytes"))).toBe(true);
+  });
+
+  it("fails cleanly on a disconnect NetworkError without retrying the chunk ladder", async () => {
+    const written: Written = [];
+    let writeCount = 0;
+    let printer: ReturnType<typeof mockPrinter> | undefined;
+    const withoutResponse = vi.fn(async (value: BufferSource) => {
+      writeCount += 1;
+      written.push(bytesFrom(value));
+      if (writeCount >= 4) {
+        printer!.device.gatt!.connected = false;
+        throw new DOMException("GATT Server is disconnected.", "NetworkError");
+      }
+    });
+    printer = mockPrinter(written, { withoutResponse, withResponse: withoutResponse, legacy: withoutResponse });
+    const sleep = vi.fn(async () => undefined);
+    const session = await connectMiniPrinter({ bluetooth: printer.bluetooth, sleep, commandTimeoutMs: 40 });
+    written.length = 0;
+    writeCount = 0;
+    const raster = { width: 384, height: 4, bytesPerRow: 48, bytes: new Uint8Array(48 * 4) };
+    await expect(session.printRaster(raster, "lujiang")).rejects.toMatchObject({ name: "NetworkError" });
+    expect(writeCount).toBe(4);
+    expect(recentPrinterMessages().some((line) => line.includes("val terug op"))).toBe(false);
+  });
+
+  it("keeps shopping-list print progress monotonic from 0 to 100", async () => {
+    const written: Written = [];
+    const { bluetooth } = mockPrinter(written);
+    installPrintCanvasMock();
+    const percents: number[] = [];
+    await printShoppingList(
+      { name: "Zaterdag", items: [], categoryOrder: [] },
+      {
+        bluetooth,
+        protocol: "lujiang",
+        sleep: async () => undefined,
+        onProgress: ({ percent }) => {
+          percents.push(percent);
+        },
+      },
+    );
+    expect(percents[0]).toBe(0);
+    expect(percents.at(-1)).toBe(100);
+    expect(percents.every((value) => value >= 0 && value <= 100)).toBe(true);
+    expect(percents.every((value, index) => index === 0 || value >= (percents[index - 1] ?? 0))).toBe(true);
+    vi.restoreAllMocks();
   });
 
   it("feeds paper with enable, wake, ESC J, and stop only", async () => {
