@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atkinsonDither, ditherRgbaRegion, rgbaToGray, thresholdRgba } from "./dither";
+import { atkinsonDither, ditherRgbaRegion, enhanceThermalGray, rgbaToGray, thresholdRgba } from "./dither";
 import { packMonochromeRaster } from "./raster";
 
 describe("atkinsonDither", () => {
@@ -13,6 +13,20 @@ describe("atkinsonDither", () => {
     const mono = atkinsonDither(gray, 4, 4);
     expect(mono.some((value) => value === 0)).toBe(true);
     expect(mono.some((value) => value === 255)).toBe(true);
+  });
+});
+
+describe("enhanceThermalGray", () => {
+  it("keeps near-white paper pure white and gently darkens pastel midtones", () => {
+    const gray = enhanceThermalGray([255, 238, 237, 200, 80, 0]);
+    expect(gray[0]).toBe(255);
+    expect(gray[1]).toBe(255);
+    expect(gray[2]).toBeCloseTo(237, 5);
+    expect(gray[3]).toBeLessThan(200);
+    expect(gray[3]).toBeGreaterThan(180);
+    expect(gray[4]).toBeLessThan(80);
+    expect(gray[4]).toBeGreaterThan(40);
+    expect(gray[5]).toBe(0);
   });
 });
 

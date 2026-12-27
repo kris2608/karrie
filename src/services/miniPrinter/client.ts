@@ -11,6 +11,7 @@ import { dataViewToBytes, formatPrinterPayload } from "./notify";
 import { buildFeedSteps, buildPrintSteps, chunkBytes, type PrinterProtocol, type PrintStep } from "./protocol";
 import { canvasToPrinterRaster, type PackedRaster } from "./raster";
 import { renderTestReceiptCanvas } from "./receipt";
+import { markMiniPrinterPaired, readPairedPrinter } from "./printerPairing";
 import { readSavedPrinterProtocol } from "./protocolPreference";
 import {
   renderShoppingListReceiptCanvas,
@@ -47,7 +48,12 @@ export type MiniPrinterConnectOptions = {
   bluetooth?: Bluetooth;
   sleep?: (ms: number) => Promise<void>;
   onNotify?: (line: string) => void;
+  /** How long to wait for a remembered printer before falling back to the chooser. */
+  reconnectTimeoutMs?: number;
 };
+
+/** Default wait for in-memory / getDevices() reconnect before showing the chooser. */
+export const PRINTER_RECONNECT_TIMEOUT_MS = 4000;
 
 type Channel = {
   write: BluetoothRemoteGATTCharacteristic;
@@ -62,6 +68,7 @@ type WriteState = {
 };
 
 let activeSession: MiniPrinterSession | null = null;
+let lastDevice: BluetoothDevice | null = null;
 const notifyLog: string[] = [];
 const NOTIFY_LOG_LIMIT = 40;
 
@@ -337,6 +344,81 @@ function createSession(
   return session;
 }
 
+function craftsPrinterName(name: string | undefined): boolean {
+  const value = name?.toLowerCase() ?? "";
+  return value.includes("4777") || value.includes("crafts") || value.includes("fichero");
+}
+
+function pickRememberedDevice(devices: readonly BluetoothDevice[], remembered: { id: string; name: string } | null): BluetoothDevice | null {
+  if (remembered?.id) {
+    const byId = devices.find((device) => device.id === remembered.id);
+    if (byId) return byId;
+  }
+  if (remembered?.name) {
+    const byName = devices.find((device) => device.name === remembered.name);
+    if (byName) return byName;
+  }
+  return devices.find((device) => craftsPrinterName(device.name)) ?? null;
+}
+
+async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(label)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function openPrinterSession(
+  device: BluetoothDevice,
+  sleep: (ms: number) => Promise<void>,
+  onNotify: ((line: string) => void) | undefined,
+  timeoutMs: number | null,
+): Promise<MiniPrinterSession> {
+  if (!device.gatt) throw new Error("Deze printer heeft geen Bluetooth-verbinding.");
+  const server = timeoutMs == null ? await device.gatt.connect() : await withTimeout(device.gatt.connect(), timeoutMs, "Printerverbinding duurde te lang.");
+  const channel = (await findKnownChannel(server)) ?? (await findFallbackChannel(server));
+  if (!channel) {
+    device.gatt.disconnect();
+    throw new Error("Geen schrijfkanaal gevonden op deze printer.");
+  }
+
+  notifyLog.length = 0;
+  await subscribeNotify(channel.notify, onNotify);
+  const session = createSession(device, channel.write, sleep, onNotify);
+  activeSession = session;
+  lastDevice = device;
+  markMiniPrinterPaired({ id: device.id, name: device.name });
+  return session;
+}
+
+async function tryRememberedDevice(
+  device: BluetoothDevice | null | undefined,
+  sleep: (ms: number) => Promise<void>,
+  onNotify: ((line: string) => void) | undefined,
+  timeoutMs: number,
+): Promise<MiniPrinterSession | null> {
+  if (!device?.gatt) return null;
+  try {
+    return await openPrinterSession(device, sleep, onNotify, timeoutMs);
+  } catch (error) {
+    rememberBluetoothDiagnostic(error, onNotify);
+    try {
+      device.gatt.disconnect();
+    } catch {
+      // A sleeping printer can throw while dropping a half-open GATT link.
+    }
+    if (activeSession && !activeSession.connected) activeSession = null;
+    return null;
+  }
+}
+
 export async function connectMiniPrinter(options: MiniPrinterConnectOptions = {}): Promise<MiniPrinterSession> {
   const bluetooth = options.bluetooth ?? navigator.bluetooth;
   if (!bluetooth) throw new Error("Deze browser ondersteunt geen Web Bluetooth.");
@@ -346,25 +428,30 @@ export async function connectMiniPrinter(options: MiniPrinterConnectOptions = {}
   if (existing) return existing;
 
   const sleep = options.sleep ?? defaultSleep;
+  const timeoutMs = options.reconnectTimeoutMs ?? PRINTER_RECONNECT_TIMEOUT_MS;
+
+  const fromMemory = await tryRememberedDevice(lastDevice, sleep, options.onNotify, timeoutMs);
+  if (fromMemory) return fromMemory;
+
+  if (typeof bluetooth.getDevices === "function") {
+    try {
+      const devices = await withTimeout(bluetooth.getDevices(), timeoutMs, "Bekende printers ophalen duurde te lang.");
+      const remembered = pickRememberedDevice(devices, readPairedPrinter());
+      if (remembered && remembered !== lastDevice) {
+        const fromKnown = await tryRememberedDevice(remembered, sleep, options.onNotify, timeoutMs);
+        if (fromKnown) return fromKnown;
+      }
+    } catch (error) {
+      rememberBluetoothDiagnostic(error, options.onNotify);
+    }
+  }
+
   try {
     const device = await bluetooth.requestDevice({
       acceptAllDevices: true,
       optionalServices: [...OPTIONAL_PRINTER_SERVICES],
     });
-    if (!device.gatt) throw new Error("Deze printer heeft geen Bluetooth-verbinding.");
-
-    const server = await device.gatt.connect();
-    const channel = (await findKnownChannel(server)) ?? (await findFallbackChannel(server));
-    if (!channel) {
-      device.gatt.disconnect();
-      throw new Error("Geen schrijfkanaal gevonden op deze printer.");
-    }
-
-    notifyLog.length = 0;
-    await subscribeNotify(channel.notify, options.onNotify);
-    const session = createSession(device, channel.write, sleep, options.onNotify);
-    activeSession = session;
-    return session;
+    return await openPrinterSession(device, sleep, options.onNotify, null);
   } catch (error) {
     rememberBluetoothDiagnostic(error, options.onNotify);
     throw error;
@@ -381,10 +468,12 @@ export async function printTestReceipt(
     const canvas = await renderTestReceiptCanvas(now);
     await session.printCanvas(canvas, protocol, onProgress);
   });
+  markMiniPrinterPaired({ id: session.id, name: session.name });
 }
 
 export async function feedTestPaper(session: MiniPrinterSession, protocol: PrinterProtocol): Promise<void> {
   await session.feedPaper(protocol);
+  markMiniPrinterPaired({ id: session.id, name: session.name });
 }
 
 export type PrintShoppingListOptions = {
@@ -434,6 +523,7 @@ export async function printShoppingList(
       const ratio = total === 0 ? 1 : sent / total;
       reportJobProgress(onProgress, "printing", 4 + ratio * 95);
     });
+    markMiniPrinterPaired({ id: session.id, name: session.name });
     reportJobProgress(onProgress, "done", 100);
   });
 }
@@ -442,5 +532,6 @@ export async function printShoppingList(
 export function resetMiniPrinterForTests(): void {
   activeSession?.disconnect();
   activeSession = null;
+  lastDevice = null;
   notifyLog.length = 0;
 }

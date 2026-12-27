@@ -76,9 +76,33 @@ export function writeMonoRgba(target: Uint8ClampedArray | Uint8Array, mono: Arra
   }
 }
 
-/** Atkinson-dither one RGBA region in place. Used for product icons only. */
+/** Near-white illustration backgrounds stay blank thermal paper. */
+export const THERMAL_WHITE_CUTOFF = 238;
+/** Mild gamma above 1 darkens pastel edges without crushing already-dark art. */
+export const THERMAL_CONTRAST_GAMMA = 1.16;
+
+/**
+ * Prep grayscale icon/logo pixels for 203 DPI thermal paper:
+ * snap near-white to pure white, then gently darken remaining midtones.
+ */
+export function enhanceThermalGray(gray: ArrayLike<number>): Float32Array {
+  const out = new Float32Array(gray.length);
+  const span = THERMAL_WHITE_CUTOFF - 1;
+  for (let index = 0; index < gray.length; index += 1) {
+    const luma = gray[index] ?? 255;
+    if (luma >= THERMAL_WHITE_CUTOFF) {
+      out[index] = 255;
+      continue;
+    }
+    const t = Math.max(0, Math.min(1, luma / span));
+    out[index] = span * t ** THERMAL_CONTRAST_GAMMA;
+  }
+  return out;
+}
+
+/** Atkinson-dither one RGBA region in place. Used for product icons and the header logo. */
 export function ditherRgbaRegion(data: Uint8ClampedArray, width: number, height: number): void {
-  const gray = rgbaToGray(data, width, height);
+  const gray = enhanceThermalGray(rgbaToGray(data, width, height));
   writeMonoRgba(data, atkinsonDither(gray, width, height));
 }
 
