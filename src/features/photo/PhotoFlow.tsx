@@ -117,6 +117,7 @@ export function PhotoFlow({ ref, items, onDone }: PhotoFlowProps) {
     gate.current.reset();
     setBarcodeStatus(null);
     vision.warmUp();
+    stepKind.current = "camera";
     setStep({ kind: "camera" });
     // Count every camera open (discover and item scan); previously item opens skipped this.
     trackEvent({ name: "scanner_opened" }, `scanner-open:${session.current}`);
@@ -154,6 +155,7 @@ export function PhotoFlow({ ref, items, onDone }: PhotoFlowProps) {
     setAdded(null);
     setPhoto(null);
     setParentView(false);
+    stepKind.current = "idle";
     setStep({ kind: "idle" });
   }
 
@@ -374,6 +376,7 @@ export function PhotoFlow({ ref, items, onDone }: PhotoFlowProps) {
     setPhoto(null);
     setBarcodeStatus(null);
     setParentView(false);
+    stepKind.current = "camera";
     setStep({ kind: "camera" });
   }
 
