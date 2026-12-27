@@ -57,7 +57,10 @@ export const CMD_DENSITY_MEDIUM = Uint8Array.of(0x10, 0xff, 0x10, 0x00, 0x01);
 /** AiYin / label-gap paper select. Continuous roll: `02`. Not used on Lujiang F103. */
 export const CMD_PAPER_CONTINUOUS = Uint8Array.of(0x10, 0xff, 0x84, 0x02);
 export const CMD_WAKE = new Uint8Array(12);
+/** Mechanical paper-feed test: `ESC J 80`. */
 export const CMD_FEED_DOTS = Uint8Array.of(0x1b, 0x4a, 0x50);
+/** Trailing tear-bar feed after a printed slip: `ESC J 128` (~6 mm extra). */
+export const CMD_FEED_RECEIPT = Uint8Array.of(0x1b, 0x4a, 0x80);
 export const CMD_FORM_FEED = Uint8Array.of(0x1d, 0x0c);
 export const CMD_QUERY_ALL_INFO = Uint8Array.of(0x10, 0xff, 0x70);
 export const CMD_QUERY_STATUS = Uint8Array.of(0x10, 0xff, 0x40);

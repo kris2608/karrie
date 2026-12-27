@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   connectMiniPrinter,
   describePrinterError,
+  printShoppingList,
+  printTestReceipt,
   recentPrinterMessages,
   resetMiniPrinterForTests,
 } from "./client";
@@ -145,7 +147,7 @@ describe("connectMiniPrinter", () => {
     expect(written[1]).toHaveLength(12);
     expect([...written[2]!]).toEqual([0x10, 0xff, 0x10, 0x00, 0x01]);
     expect(written.some((chunk) => chunk[0] === 0x10 && chunk[1] === 0xff && chunk[2] === 0x84)).toBe(false);
-    expect(written.some((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a && chunk[2] === 0x50)).toBe(true);
+    expect(written.some((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a && chunk[2] === 0x80)).toBe(true);
     expect(written.filter((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a)).toHaveLength(1);
     expect([...written.at(-1)!]).toEqual([0x10, 0xff, 0xf1, 0x45]);
     expect(written.every((chunk) => chunk.length <= BLE_CHUNK_SIZE)).toBe(true);
@@ -192,7 +194,7 @@ describe("connectMiniPrinter", () => {
     expect(rasterBytes).toHaveLength(8 + bytes.length);
     expect(written.filter((chunk) => chunk[0] === 0x1d && chunk[1] === 0x76)).toHaveLength(1);
     expect(written.filter((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a)).toHaveLength(1);
-    expect(written.some((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a && chunk[2] === 0x50)).toBe(true);
+    expect(written.some((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a && chunk[2] === 0x80)).toBe(true);
     expect(rasterChunks.length).toBeGreaterThan(1);
     expect(rasterChunks.every((chunk) => chunk.length <= BLE_CHUNK_SIZE)).toBe(true);
     expect(progress.length).toBe(written.length);
@@ -286,5 +288,88 @@ describe("describePrinterError", () => {
     expect(describePrinterError(new DOMException("GATT operation not permitted.", "NotSupportedError"))).toBe(
       "De printer weigerde dit Bluetooth-commando.",
     );
+  });
+});
+
+describe("print job wake lock", () => {
+  function stubWakeLock() {
+    const sentinel = { release: vi.fn(async () => undefined) };
+    const request = vi.fn(async () => sentinel);
+    Object.defineProperty(navigator, "wakeLock", {
+      configurable: true,
+      value: { request },
+    });
+    return { sentinel, request };
+  }
+
+  it("acquires and releases a screen wake lock around a test print", async () => {
+    const written: Written = [];
+    const { bluetooth } = mockPrinter(written);
+    const session = await connectMiniPrinter({ bluetooth, sleep: async () => undefined });
+    const { sentinel, request } = stubWakeLock();
+    const printCanvas = vi.spyOn(session, "printCanvas").mockResolvedValue(undefined);
+    const createElement = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation((tagName: string, options?: ElementCreationOptions) => {
+      if (tagName !== "canvas") return createElement(tagName, options);
+      return {
+        width: 0,
+        height: 0,
+        getContext: () => ({
+          fillStyle: "",
+          strokeStyle: "",
+          lineWidth: 1,
+          font: "",
+          textAlign: "left",
+          textBaseline: "alphabetic",
+          fillRect() {},
+          strokeRect() {},
+          beginPath() {},
+          moveTo() {},
+          lineTo() {},
+          stroke() {},
+          save() {},
+          restore() {},
+          setLineDash() {},
+          fillText() {},
+        }),
+      } as unknown as HTMLCanvasElement;
+    });
+    await printTestReceipt(session, "lujiang");
+    expect(printCanvas).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith("screen");
+    expect(sentinel.release).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
+  it("releases the screen wake lock when a shopping-list print fails", async () => {
+    const { sentinel, request } = stubWakeLock();
+    const bluetooth = {
+      async requestDevice() {
+        throw new DOMException("User cancelled the requestDevice() chooser.", "NotFoundError");
+      },
+    } as unknown as Bluetooth;
+    await expect(
+      printShoppingList(
+        { name: "Zaterdag", items: [], categoryOrder: [] },
+        { bluetooth, protocol: "lujiang" },
+      ),
+    ).rejects.toMatchObject({ name: "NotFoundError" });
+    expect(request).toHaveBeenCalledWith("screen");
+    expect(sentinel.release).toHaveBeenCalledTimes(1);
+  });
+
+  it("still prints when navigator.wakeLock is absent", async () => {
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: undefined });
+    const bluetooth = {
+      async requestDevice() {
+        throw new DOMException("User cancelled the requestDevice() chooser.", "NotFoundError");
+      },
+    } as unknown as Bluetooth;
+    await expect(
+      printShoppingList(
+        { name: "Zaterdag", items: [], categoryOrder: [] },
+        { bluetooth, protocol: "lujiang" },
+      ),
+    ).rejects.toMatchObject({ name: "NotFoundError" });
   });
 });

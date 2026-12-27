@@ -1,24 +1,28 @@
 /** @vitest-environment jsdom */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PRINTER_WIDTH_PX } from "./constants";
 import {
   drawShoppingListReceipt,
   formatCompactReceiptDate,
   layoutShoppingReceipt,
+  renderShoppingListReceiptCanvas,
   shoppingListPrintTitle,
   shoppingReceiptItemsFromAdventure,
   wrapReceiptName,
   SHOPPING_RECEIPT_DEFAULT_LIST,
   SHOPPING_RECEIPT_FOOTER,
+  SHOPPING_RECEIPT_LOGO_SRC,
   SHOPPING_RECEIPT_TITLE,
+  type LoadedReceiptIcon,
   type ShoppingReceiptInput,
 } from "./shoppingReceipt";
 
-function mockContext(): CanvasRenderingContext2D & { texts: string[]; strokes: number } {
+function mockContext(): CanvasRenderingContext2D & { texts: string[]; strokes: number; images: number } {
   const texts: string[] = [];
   const ctx = {
     texts,
     strokes: 0,
+    images: 0,
     fillStyle: "",
     strokeStyle: "",
     lineWidth: 1,
@@ -51,9 +55,24 @@ function mockContext(): CanvasRenderingContext2D & { texts: string[]; strokes: n
     getImageData() {
       throw new Error("no pixels");
     },
-    drawImage() {},
+    drawImage() {
+      ctx.images += 1;
+    },
   };
-  return ctx as unknown as CanvasRenderingContext2D & { texts: string[]; strokes: number };
+  return ctx as unknown as CanvasRenderingContext2D & { texts: string[]; strokes: number; images: number };
+}
+
+function sampleLogo(): LoadedReceiptIcon {
+  const width = 8;
+  const height = 8;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let index = 0; index < data.length; index += 4) {
+    data[index] = 0;
+    data[index + 1] = 0;
+    data[index + 2] = 0;
+    data[index + 3] = 255;
+  }
+  return { width, height, data };
 }
 
 const sample: ShoppingReceiptInput = {
@@ -82,6 +101,13 @@ describe("shopping receipt layout", () => {
     expect(layout.height).toBeGreaterThan(layout.footerTop);
     expect(layout.rows[0]?.top).toBeLessThanOrEqual(80);
     expect(layout.height).toBeLessThan(360);
+  });
+
+  it("leaves extra header room when the Karrie logo is present", () => {
+    const withoutLogo = layoutShoppingReceipt(sample, { icons: [true, false, false] });
+    const withLogo = layoutShoppingReceipt(sample, { icons: [true, false, false], logo: true });
+    expect(withLogo.rows[0]!.top).toBeGreaterThan(withoutLogo.rows[0]!.top);
+    expect(withLogo.height).toBe(withoutLogo.height + (withLogo.rows[0]!.top - withoutLogo.rows[0]!.top));
   });
 
   it("gives a missing icon the full name width", () => {
@@ -125,6 +151,22 @@ describe("drawShoppingListReceipt", () => {
     expect(ctx.texts).toContain("Kaas");
     expect(ctx.texts).toContain("Zaterdag");
   });
+
+  it("keeps the KARRIE text header when the logo is missing", () => {
+    const ctx = mockContext();
+    const layout = drawShoppingListReceipt(ctx, sample, [null, null, null], null);
+    expect(ctx.texts[0]).toBe(SHOPPING_RECEIPT_TITLE);
+    expect(layout.rows[0]?.top).toBeLessThanOrEqual(80);
+    expect(ctx.images).toBe(0);
+  });
+
+  it("draws the Karrie logo above KARRIE when the bitmap is available", () => {
+    const ctx = mockContext();
+    const layout = drawShoppingListReceipt(ctx, sample, [null, null, null], sampleLogo());
+    expect(ctx.texts).toContain(SHOPPING_RECEIPT_TITLE);
+    expect(layout.rows[0]!.top).toBeGreaterThan(80);
+    expect(SHOPPING_RECEIPT_LOGO_SRC).toBe("/favicon.svg");
+  });
 });
 
 describe("shoppingReceiptItemsFromAdventure", () => {
@@ -161,5 +203,73 @@ describe("shoppingReceiptItemsFromAdventure", () => {
   it("falls back to Boodschappenlijstje for the default list name", () => {
     expect(shoppingListPrintTitle({ name: "Boodschappenlijst" })).toBe(SHOPPING_RECEIPT_DEFAULT_LIST);
     expect(shoppingListPrintTitle({ name: "Zaterdag" })).toBe("Zaterdag");
+  });
+});
+
+function installCanvasMock(): void {
+  const createElement = document.createElement.bind(document);
+  vi.spyOn(document, "createElement").mockImplementation((tagName: string, options?: ElementCreationOptions) => {
+    if (tagName !== "canvas") return createElement(tagName, options);
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext() {
+        return {
+          fillStyle: "",
+          strokeStyle: "",
+          lineWidth: 1,
+          font: "",
+          textAlign: "left",
+          textBaseline: "alphabetic",
+          lineCap: "butt",
+          lineJoin: "miter",
+          fillRect() {},
+          strokeRect() {},
+          beginPath() {},
+          closePath() {},
+          moveTo() {},
+          lineTo() {},
+          arcTo() {},
+          stroke() {},
+          save() {},
+          restore() {},
+          setLineDash() {},
+          fillText() {},
+          measureText(text: string) {
+            return { width: text.length * 12 };
+          },
+          drawImage() {},
+          createImageData(width: number, height: number) {
+            return { width, height, data: new Uint8ClampedArray(width * height * 4) };
+          },
+          getImageData(_x: number, _y: number, width: number, height: number) {
+            return { width, height, data: new Uint8ClampedArray(width * height * 4).fill(255) };
+          },
+          putImageData() {},
+        };
+      },
+    };
+    return canvas as unknown as HTMLCanvasElement;
+  });
+}
+
+describe("renderShoppingListReceiptCanvas", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("falls back to the KARRIE text header when the logo cannot be loaded", async () => {
+    installCanvasMock();
+    const canvas = await renderShoppingListReceiptCanvas(sample, async () => null, async () => null);
+    const fallback = layoutShoppingReceipt(sample, { icons: [false, false, false] });
+    expect(canvas.width).toBe(PRINTER_WIDTH_PX);
+    expect(canvas.height).toBe(fallback.height);
+  });
+
+  it("grows the slip when the logo loader returns a bitmap", async () => {
+    installCanvasMock();
+    const withoutLogo = await renderShoppingListReceiptCanvas(sample, async () => null, async () => null);
+    const withLogo = await renderShoppingListReceiptCanvas(sample, async () => null, async () => sampleLogo());
+    expect(withLogo.height).toBeGreaterThan(withoutLogo.height);
   });
 });
