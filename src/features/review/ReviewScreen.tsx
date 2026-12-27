@@ -32,6 +32,7 @@ import { roundWarmupPhrases } from "../shop/useShopVoice";
 import { ShareListSheet } from "../share/ShareListSheet";
 import { VoiceOptInSheet } from "../shop/VoiceOptInSheet";
 import { ItemSheet } from "./ItemSheet";
+import { PrintListControl } from "./PrintListControl";
 import { SaveListSheet } from "./SaveListSheet";
 import { useHealthierPreflight } from "./useHealthierPreflight";
 
@@ -230,6 +231,12 @@ export function ReviewScreen() {
         <button type="button" className="text-button clear-list" data-testid="clear-list" onClick={clearList}>
           Lijstje leegmaken
         </button>
+      )}
+      {adventure.items.length > 0 && (
+        <PrintListControl
+          adventure={adventure}
+          offers={new Map([...views.entries()].map(([id, view]) => [id, Boolean(view.answer.offer)]))}
+        />
       )}
       <div className={canManage ? "dock dock-fixed dock-review dock-review-pair" : "dock dock-fixed dock-review"}>
         {canManage && (

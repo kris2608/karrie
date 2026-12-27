@@ -5,13 +5,19 @@ export const PRINTER_DPI = 203;
 
 /** BLE 4.0 ATT payload: default MTU 23 minus 3. Android Chrome can reject larger writes. */
 export const BLE_CHUNK_SIZE = 20;
-/** Pause between 20-byte raster chunks so a compact slip still finishes in a few seconds. */
-export const BLE_CHUNK_DELAY_MS = 15;
+/** Pause between 20-byte raster chunks. 6 ms stays reliable on Android Chrome `writeValueWithoutResponse`. */
+export const BLE_CHUNK_DELAY_MS = 6;
 /** Pause between separate control frames (enable, wake, density, feed, stop). */
 export const BLE_STEP_DELAY_MS = 50;
+/** Short pause between GS v 0 bands so the printhead can catch up without stalling the job. */
+export const BLE_BAND_DELAY_MS = 40;
 
-/** Many LuckPrinter firmwares accept at most 255 raster rows per GS v 0 block. */
-export const MAX_RASTER_ROWS = 255;
+/** Keep each GS v 0 block within printer RAM on 10–20 item shopping lists. */
+export const MAX_RASTER_ROWS = 200;
+/** White gaps this tall (or taller) are sent as ESC J paper feed instead of zero raster bytes. */
+export const BLANK_GAP_MIN_ROWS = 10;
+/** ESC J n is one byte; split longer feeds so each command stays well under 255. */
+export const MAX_FEED_DOTS = 200;
 
 export const SERVICE_FF00 = "0000ff00-0000-1000-8000-00805f9b34fb";
 export const CHAR_FF02_WRITE = "0000ff02-0000-1000-8000-00805f9b34fb";
@@ -61,6 +67,8 @@ export const CMD_DENSITY_MEDIUM = Uint8Array.of(0x10, 0xff, 0x10, 0x00, 0x01);
 export const CMD_PAPER_CONTINUOUS = Uint8Array.of(0x10, 0xff, 0x84, 0x02);
 export const CMD_WAKE = new Uint8Array(12);
 export const CMD_FEED_DOTS = Uint8Array.of(0x1b, 0x4a, 0x50);
+/** Extra tear-bar clearance after a printed slip (`ESC J 104`). */
+export const CMD_FEED_RECEIPT = Uint8Array.of(0x1b, 0x4a, 0x68);
 export const CMD_FORM_FEED = Uint8Array.of(0x1d, 0x0c);
 export const CMD_QUERY_ALL_INFO = Uint8Array.of(0x10, 0xff, 0x70);
 export const CMD_QUERY_STATUS = Uint8Array.of(0x10, 0xff, 0x40);

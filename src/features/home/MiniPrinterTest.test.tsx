@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PRINTER_PROTOCOL_STORAGE_KEY } from "../../services/miniPrinter";
 import { MiniPrinterTest } from "./MiniPrinterTest";
 
 const connectMiniPrinter = vi.fn();
@@ -27,6 +28,7 @@ vi.mock("../../services/miniPrinter", async () => {
 
 afterEach(() => {
   cleanup();
+  localStorage.removeItem(PRINTER_PROTOCOL_STORAGE_KEY);
   connectMiniPrinter.mockReset();
   currentMiniPrinter.mockReset();
   currentMiniPrinter.mockReturnValue(null);

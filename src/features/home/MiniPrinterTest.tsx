@@ -9,7 +9,9 @@ import {
   isWebBluetoothSupported,
   printTestReceipt,
   PRINTER_PROTOCOL_OPTIONS,
+  readSavedPrinterProtocol,
   recentPrinterMessages,
+  savePrinterProtocol,
   type MiniPrinterSession,
   type PrinterProtocol,
 } from "../../services/miniPrinter";
@@ -25,7 +27,7 @@ function supportNote(): string | null {
 /** Compact owner tool to pair the Crafts & Co. pocket printer and send a test slip. */
 export function MiniPrinterTest() {
   const unsupported = supportNote();
-  const [protocol, setProtocol] = useState<PrinterProtocol>("lujiang");
+  const [protocol, setProtocol] = useState<PrinterProtocol>(() => readSavedPrinterProtocol());
   const [session, setSession] = useState<MiniPrinterSession | null>(() => currentMiniPrinter());
   const [state, setState] = useState<PrinterUiState>("idle");
   const [status, setStatus] = useState<string | null>(null);
@@ -129,7 +131,10 @@ export function MiniPrinterTest() {
                   className={active ? "chip mini-printer-chip is-active" : "chip mini-printer-chip"}
                   data-testid={`mini-printer-protocol-${option.id}`}
                   disabled={busy}
-                  onClick={() => setProtocol(option.id)}
+                  onClick={() => {
+                    setProtocol(option.id);
+                    savePrinterProtocol(option.id);
+                  }}
                 >
                   {option.label}
                 </button>

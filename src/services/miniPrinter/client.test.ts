@@ -145,7 +145,7 @@ describe("connectMiniPrinter", () => {
     expect(written[1]).toHaveLength(12);
     expect([...written[2]!]).toEqual([0x10, 0xff, 0x10, 0x00, 0x01]);
     expect(written.some((chunk) => chunk[0] === 0x10 && chunk[1] === 0xff && chunk[2] === 0x84)).toBe(false);
-    expect(written.some((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a && chunk[2] === 0x50)).toBe(true);
+    expect(written.some((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a && chunk[2] === 0x68)).toBe(true);
     expect([...written.at(-1)!]).toEqual([0x10, 0xff, 0xf1, 0x45]);
     expect(written.every((chunk) => chunk.length <= BLE_CHUNK_SIZE)).toBe(true);
     expect(sleep).toHaveBeenCalledWith(BLE_STEP_DELAY_MS);
