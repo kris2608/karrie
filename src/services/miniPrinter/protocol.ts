@@ -4,6 +4,7 @@ import {
   CMD_ENABLE_AIYIN,
   CMD_ENABLE_LUJIANG,
   CMD_FEED_DOTS,
+  CMD_FEED_RECEIPT,
   CMD_FORM_FEED,
   CMD_PAPER_CONTINUOUS,
   CMD_STOP_AIYIN,
@@ -70,7 +71,7 @@ export function buildPrintSteps(raster: Uint8Array, height: number, protocol: Pr
       step("wake", "Stap: wake", CMD_WAKE),
       step("enable", "Stap: enable", CMD_ENABLE_AIYIN),
       rasterFrame,
-      step("feed", "Stap: feed/stop", CMD_FEED_DOTS),
+      step("feed", "Stap: feed/stop", CMD_FEED_RECEIPT),
       step("feed", "Stap: form feed", CMD_FORM_FEED),
       step("stop", "Stap: stop", CMD_STOP_AIYIN),
     ];
@@ -80,7 +81,7 @@ export function buildPrintSteps(raster: Uint8Array, height: number, protocol: Pr
     step("wake", "Stap: wake", CMD_WAKE),
     step("density", "Stap: density", CMD_DENSITY_MEDIUM),
     rasterFrame,
-    step("feed", "Stap: feed/stop", CMD_FEED_DOTS),
+    step("feed", "Stap: feed/stop", CMD_FEED_RECEIPT),
     step("stop", "Stap: stop", CMD_STOP_LUJIANG),
   ];
 }

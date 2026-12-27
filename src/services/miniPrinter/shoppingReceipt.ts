@@ -10,7 +10,10 @@ import { ditherRgbaRegion, thresholdRgba } from "./dither";
 export const SHOPPING_RECEIPT_TITLE = "KARRIE";
 export const SHOPPING_RECEIPT_FOOTER = "Veel speurplezier!";
 export const SHOPPING_RECEIPT_DEFAULT_LIST = "Boodschappenlijstje";
+/** Existing Karrie mascot, rasterized small for the thermal header. */
+export const SHOPPING_RECEIPT_LOGO_SRC = "/favicon.svg";
 export const RECEIPT_ICON_SIZE = 48;
+export const RECEIPT_LOGO_HEIGHT = 48;
 export const RECEIPT_CHECKBOX_SIZE = 28;
 export const RECEIPT_ICON_TIMEOUT_MS = 800;
 
@@ -20,6 +23,8 @@ const HEADER_TITLE_Y = 18;
 const HEADER_LIST_Y = 42;
 const HEADER_META_Y = 62;
 const HEADER_RULE_Y = 74;
+const LOGO_TOP = 4;
+const LOGO_HEADER_SHIFT = 54;
 const ROW_GAP = 10;
 const ROW_PAD = 8;
 const FOOTER_HEIGHT = 40;
@@ -146,13 +151,30 @@ function defaultMeasure(text: string): number {
   return text.length * (NAME_SIZE * 0.56);
 }
 
+function headerMetrics(hasLogo: boolean): {
+  titleY: number;
+  listY: number;
+  metaY: number;
+  ruleY: number;
+  bottom: number;
+} {
+  const shift = hasLogo ? LOGO_HEADER_SHIFT : 0;
+  return {
+    titleY: HEADER_TITLE_Y + shift,
+    listY: HEADER_LIST_Y + shift,
+    metaY: HEADER_META_Y + shift,
+    ruleY: HEADER_RULE_Y + shift,
+    bottom: HEADER_BOTTOM + shift,
+  };
+}
+
 export function layoutShoppingReceipt(
   input: ShoppingReceiptInput,
-  options: { measure?: (text: string) => number; icons?: ReadonlyArray<boolean> } = {},
+  options: { measure?: (text: string) => number; icons?: ReadonlyArray<boolean>; logo?: boolean } = {},
 ): ShoppingReceiptLayout {
   const measure = options.measure ?? defaultMeasure;
   const rows: ReceiptRowLayout[] = [];
-  let top = HEADER_BOTTOM;
+  let top = headerMetrics(Boolean(options.logo)).bottom;
   input.items.forEach((item, index) => {
     const icon = options.icons?.[index] ?? Boolean(item.iconUrl);
     const nameX = icon ? PAD_X + RECEIPT_CHECKBOX_SIZE + 8 + RECEIPT_ICON_SIZE + 8 : PAD_X + RECEIPT_CHECKBOX_SIZE + 10;
@@ -246,20 +268,22 @@ function drawOfferPill(ctx: CanvasRenderingContext2D, x: number, y: number): num
   return width;
 }
 
-function paintIcon(
+function paintDitheredBitmap(
   ctx: CanvasRenderingContext2D,
   icon: LoadedReceiptIcon,
   x: number,
   y: number,
+  width: number,
+  height: number,
 ): boolean {
   try {
     const tile = document.createElement("canvas");
-    tile.width = RECEIPT_ICON_SIZE;
-    tile.height = RECEIPT_ICON_SIZE;
+    tile.width = width;
+    tile.height = height;
     const tileCtx = tile.getContext("2d", { willReadFrequently: true });
     if (!tileCtx) return false;
     tileCtx.fillStyle = "#ffffff";
-    tileCtx.fillRect(0, 0, RECEIPT_ICON_SIZE, RECEIPT_ICON_SIZE);
+    tileCtx.fillRect(0, 0, width, height);
     const image = tileCtx.createImageData(icon.width, icon.height);
     image.data.set(icon.data);
     const source = document.createElement("canvas");
@@ -268,9 +292,9 @@ function paintIcon(
     const sourceCtx = source.getContext("2d");
     if (!sourceCtx) return false;
     sourceCtx.putImageData(image, 0, 0);
-    tileCtx.drawImage(source, 0, 0, RECEIPT_ICON_SIZE, RECEIPT_ICON_SIZE);
-    const pixels = tileCtx.getImageData(0, 0, RECEIPT_ICON_SIZE, RECEIPT_ICON_SIZE);
-    ditherRgbaRegion(pixels.data, RECEIPT_ICON_SIZE, RECEIPT_ICON_SIZE);
+    tileCtx.drawImage(source, 0, 0, width, height);
+    const pixels = tileCtx.getImageData(0, 0, width, height);
+    ditherRgbaRegion(pixels.data, width, height);
     tileCtx.putImageData(pixels, 0, 0);
     ctx.drawImage(tile, x, y);
     return true;
@@ -279,10 +303,32 @@ function paintIcon(
   }
 }
 
+function paintIcon(
+  ctx: CanvasRenderingContext2D,
+  icon: LoadedReceiptIcon,
+  x: number,
+  y: number,
+): boolean {
+  return paintDitheredBitmap(ctx, icon, x, y, RECEIPT_ICON_SIZE, RECEIPT_ICON_SIZE);
+}
+
+function receiptLogoSize(logo: LoadedReceiptIcon): { width: number; height: number } {
+  const height = RECEIPT_LOGO_HEIGHT;
+  const width = Math.max(1, Math.round((Math.max(1, logo.width) / Math.max(1, logo.height)) * height));
+  return { width, height };
+}
+
+function paintReceiptLogo(ctx: CanvasRenderingContext2D, logo: LoadedReceiptIcon, canvasWidth: number): boolean {
+  const size = receiptLogoSize(logo);
+  const x = Math.round((canvasWidth - size.width) / 2);
+  return paintDitheredBitmap(ctx, logo, x, LOGO_TOP, size.width, size.height);
+}
+
 export function drawShoppingListReceipt(
   ctx: CanvasRenderingContext2D,
   input: ShoppingReceiptInput,
   icons: ReadonlyArray<LoadedReceiptIcon | null> = [],
+  logo: LoadedReceiptIcon | null = null,
 ): ShoppingReceiptLayout {
   const now = input.now ?? new Date();
   const measure = (text: string) => {
@@ -292,7 +338,9 @@ export function drawShoppingListReceipt(
   const layout = layoutShoppingReceipt(input, {
     measure,
     icons: input.items.map((_, index) => Boolean(icons[index])),
+    logo: Boolean(logo),
   });
+  const header = headerMetrics(Boolean(logo));
 
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, layout.width, layout.height);
@@ -300,17 +348,20 @@ export function drawShoppingListReceipt(
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
+  let logoPainted = false;
+  if (logo) logoPainted = paintReceiptLogo(ctx, logo, layout.width);
+
   ctx.font = `800 28px ${FONT}`;
-  ctx.fillText(SHOPPING_RECEIPT_TITLE, layout.width / 2, HEADER_TITLE_Y);
+  ctx.fillText(SHOPPING_RECEIPT_TITLE, layout.width / 2, header.titleY);
 
   ctx.font = `800 18px ${FONT}`;
-  ctx.fillText(input.title || SHOPPING_RECEIPT_DEFAULT_LIST, layout.width / 2, HEADER_LIST_Y);
+  ctx.fillText(input.title || SHOPPING_RECEIPT_DEFAULT_LIST, layout.width / 2, header.listY);
 
   const meta = [input.store?.trim(), formatCompactReceiptDate(now)].filter(Boolean).join("  ·  ");
   ctx.font = `700 13px ${FONT}`;
-  ctx.fillText(meta, layout.width / 2, HEADER_META_Y);
+  ctx.fillText(meta, layout.width / 2, header.metaY);
 
-  drawDashedRule(ctx, PAD_X, layout.width - PAD_X, HEADER_RULE_Y);
+  drawDashedRule(ctx, PAD_X, layout.width - PAD_X, header.ruleY);
 
   layout.rows.forEach((row, index) => {
     const boxY = row.top + Math.max(0, (row.height - RECEIPT_CHECKBOX_SIZE) / 2);
@@ -368,11 +419,54 @@ export function drawShoppingListReceipt(
       const iconX = PAD_X + RECEIPT_CHECKBOX_SIZE + 8;
       paintIcon(ctx, icon, iconX, iconY);
     });
+    if (logo && logoPainted) paintReceiptLogo(ctx, logo, layout.width);
   } catch {
     // Mock contexts in unit tests skip pixel post-processing.
   }
 
   return layout;
+}
+
+const RECEIPT_LOGO_RASTER_PX = 192;
+
+/** Rasterize the Karrie mascot onto a square white tile so SVG viewBox size cannot squash it. */
+export async function loadReceiptLogo(timeoutMs = RECEIPT_ICON_TIMEOUT_MS): Promise<LoadedReceiptIcon | null> {
+  if (typeof Image === "undefined") return null;
+  return new Promise((resolve) => {
+    const image = new Image();
+    let settled = false;
+    const finish = (value: LoadedReceiptIcon | null) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+    const timer = window.setTimeout(() => finish(null), timeoutMs);
+    image.onload = () => {
+      window.clearTimeout(timer);
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = RECEIPT_LOGO_RASTER_PX;
+        canvas.height = RECEIPT_LOGO_RASTER_PX;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context) {
+          finish(null);
+          return;
+        }
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+        finish({ width: canvas.width, height: canvas.height, data: pixels.data });
+      } catch {
+        finish(null);
+      }
+    };
+    image.onerror = () => {
+      window.clearTimeout(timer);
+      finish(null);
+    };
+    image.src = SHOPPING_RECEIPT_LOGO_SRC;
+  });
 }
 
 export async function loadReceiptIcon(url: string, timeoutMs = RECEIPT_ICON_TIMEOUT_MS): Promise<LoadedReceiptIcon | null> {
@@ -418,6 +512,7 @@ export async function loadReceiptIcon(url: string, timeoutMs = RECEIPT_ICON_TIME
 export async function renderShoppingListReceiptCanvas(
   input: ShoppingReceiptInput,
   loadIcon: ReceiptIconLoader = loadReceiptIcon,
+  loadLogo: () => Promise<LoadedReceiptIcon | null> = loadReceiptLogo,
 ): Promise<HTMLCanvasElement> {
   if (typeof document !== "undefined" && document.fonts?.ready) {
     try {
@@ -427,16 +522,19 @@ export async function renderShoppingListReceiptCanvas(
     }
   }
 
-  const icons = await Promise.all(
-    input.items.map(async (item) => {
-      if (!item.iconUrl) return null;
-      try {
-        return await loadIcon(item.iconUrl);
-      } catch {
-        return null;
-      }
-    }),
-  );
+  const [icons, logo] = await Promise.all([
+    Promise.all(
+      input.items.map(async (item) => {
+        if (!item.iconUrl) return null;
+        try {
+          return await loadIcon(item.iconUrl);
+        } catch {
+          return null;
+        }
+      }),
+    ),
+    loadLogo().catch(() => null),
+  ]);
 
   const probe = document.createElement("canvas").getContext("2d");
   const measure = (text: string) => {
@@ -447,6 +545,7 @@ export async function renderShoppingListReceiptCanvas(
   const layout = layoutShoppingReceipt(input, {
     measure,
     icons: icons.map((icon) => Boolean(icon)),
+    logo: Boolean(logo),
   });
 
   const canvas = document.createElement("canvas");
@@ -454,6 +553,6 @@ export async function renderShoppingListReceiptCanvas(
   canvas.height = layout.height;
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) throw new Error("Kan geen printcanvas maken.");
-  drawShoppingListReceipt(context, input, icons);
+  drawShoppingListReceipt(context, input, icons, logo);
   return canvas;
 }

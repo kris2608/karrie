@@ -19,6 +19,7 @@ import {
   shoppingReceiptItemsFromAdventure,
   type ShoppingReceiptInput,
 } from "./shoppingReceipt";
+import { withPrintScreenWakeLock } from "./wakeLock";
 import type { Adventure } from "../../domain/types";
 
 export type PrintProgress = {
@@ -376,8 +377,10 @@ export async function printTestReceipt(
   onProgress?: (progress: PrintProgress) => void,
   now = new Date(),
 ): Promise<void> {
-  const canvas = await renderTestReceiptCanvas(now);
-  await session.printCanvas(canvas, protocol, onProgress);
+  await withPrintScreenWakeLock(async () => {
+    const canvas = await renderTestReceiptCanvas(now);
+    await session.printCanvas(canvas, protocol, onProgress);
+  });
 }
 
 export async function feedTestPaper(session: MiniPrinterSession, protocol: PrinterProtocol): Promise<void> {
@@ -406,31 +409,33 @@ export async function printShoppingList(
   adventure: Pick<Adventure, "name" | "store" | "retailer" | "items" | "categoryOrder">,
   options: PrintShoppingListOptions = {},
 ): Promise<void> {
-  const protocol = options.protocol ?? readSavedPrinterProtocol();
-  const onProgress = options.onProgress;
-  reportJobProgress(onProgress, "connecting", 0);
+  await withPrintScreenWakeLock(async () => {
+    const protocol = options.protocol ?? readSavedPrinterProtocol();
+    const onProgress = options.onProgress;
+    reportJobProgress(onProgress, "connecting", 0);
 
-  let session = currentMiniPrinter();
-  if (!session) {
-    session = await connectMiniPrinter({
-      bluetooth: options.bluetooth,
-      sleep: options.sleep,
+    let session = currentMiniPrinter();
+    if (!session) {
+      session = await connectMiniPrinter({
+        bluetooth: options.bluetooth,
+        sleep: options.sleep,
+      });
+    }
+
+    reportJobProgress(onProgress, "printing", 4);
+    const input: ShoppingReceiptInput = {
+      title: shoppingListPrintTitle(adventure),
+      store: shoppingListPrintStore(adventure),
+      items: shoppingReceiptItemsFromAdventure(adventure, options.offers),
+      now: options.now,
+    };
+    const canvas = await renderShoppingListReceiptCanvas(input);
+    await session.printCanvas(canvas, protocol, ({ sent, total }) => {
+      const ratio = total === 0 ? 1 : sent / total;
+      reportJobProgress(onProgress, "printing", 4 + ratio * 95);
     });
-  }
-
-  reportJobProgress(onProgress, "printing", 4);
-  const input: ShoppingReceiptInput = {
-    title: shoppingListPrintTitle(adventure),
-    store: shoppingListPrintStore(adventure),
-    items: shoppingReceiptItemsFromAdventure(adventure, options.offers),
-    now: options.now,
-  };
-  const canvas = await renderShoppingListReceiptCanvas(input);
-  await session.printCanvas(canvas, protocol, ({ sent, total }) => {
-    const ratio = total === 0 ? 1 : sent / total;
-    reportJobProgress(onProgress, "printing", 4 + ratio * 95);
+    reportJobProgress(onProgress, "done", 100);
   });
-  reportJobProgress(onProgress, "done", 100);
 }
 
 /** Test helper: drop the in-memory session between unit tests. */

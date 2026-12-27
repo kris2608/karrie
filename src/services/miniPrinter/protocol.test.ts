@@ -42,7 +42,7 @@ describe("buildPrintSteps", () => {
     expect(steps[1]?.bytes.every((byte) => byte === 0)).toBe(true);
     expect(bytesEqual(steps[2]?.bytes, [0x10, 0xff, 0x10, 0x00, 0x01])).toBe(true);
     expect([...steps[3]!.bytes.subarray(0, 8)]).toEqual([0x1d, 0x76, 0x30, 0x00, 0x30, 0x00, 0x02, 0x00]);
-    expect(bytesEqual(steps[4]?.bytes, [0x1b, 0x4a, 0x50])).toBe(true);
+    expect(bytesEqual(steps[4]?.bytes, [0x1b, 0x4a, 0x80])).toBe(true);
     expect(bytesEqual(steps[5]?.bytes, [0x10, 0xff, 0xf1, 0x45])).toBe(true);
     expect(steps.some((item) => item.bytes[0] === 0x10 && item.bytes[1] === 0xff && item.bytes[2] === 0x84)).toBe(false);
     expect(steps.some((item) => bytesEqual(item.bytes, [0x10, 0xff, 0xfe, 0x01]))).toBe(false);
@@ -76,7 +76,7 @@ describe("buildPrintSteps", () => {
     expect(steps.slice(0, rasterIndex).some((item) => isEscJ(item.bytes))).toBe(false);
     expect(steps.slice(rasterIndex + 1, feedIndex).some((item) => isEscJ(item.bytes))).toBe(false);
     expect(steps.filter((item) => isEscJ(item.bytes))).toHaveLength(1);
-    expect(bytesEqual(steps[feedIndex]?.bytes, [0x1b, 0x4a, 0x50])).toBe(true);
+    expect(bytesEqual(steps[feedIndex]?.bytes, [0x1b, 0x4a, 0x80])).toBe(true);
   });
 
   it("sends the AiYin FE01 sequence as separate frames including continuous paper", () => {
@@ -86,7 +86,7 @@ describe("buildPrintSteps", () => {
     expect(bytesEqual(steps[1]?.bytes, [0x10, 0xff, 0x84, 0x02])).toBe(true);
     expect(steps[2]?.bytes).toHaveLength(12);
     expect(bytesEqual(steps[3]?.bytes, [0x10, 0xff, 0xfe, 0x01])).toBe(true);
-    expect(bytesEqual(steps[5]?.bytes, [0x1b, 0x4a, 0x50])).toBe(true);
+    expect(bytesEqual(steps[5]?.bytes, [0x1b, 0x4a, 0x80])).toBe(true);
     expect(bytesEqual(steps[6]?.bytes, [0x1d, 0x0c])).toBe(true);
     expect(bytesEqual(steps[7]?.bytes, [0x10, 0xff, 0xfe, 0x45])).toBe(true);
     expect(steps.some((item) => bytesEqual(item.bytes, [0x10, 0xff, 0xf1, 0x03]))).toBe(false);
