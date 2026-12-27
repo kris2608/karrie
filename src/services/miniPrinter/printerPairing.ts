@@ -44,6 +44,18 @@ export function markMiniPrinterPaired(
   }
 }
 
+/** Drop the remembered printer so shopping lists hide the header print icon again. */
+export function clearMiniPrinterPairing(
+  storage: Pick<Storage, "removeItem"> | null = defaultStorage(),
+): void {
+  try {
+    storage?.removeItem(MINI_PRINTER_PAIRED_STORAGE_KEY);
+    storage?.removeItem(MINI_PRINTER_DEVICE_STORAGE_KEY);
+  } catch {
+    // Private mode can refuse storage; the in-memory session is still dropped by the caller.
+  }
+}
+
 function defaultStorage(): Storage | null {
   try {
     return typeof localStorage === "undefined" ? null : localStorage;

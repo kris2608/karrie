@@ -247,6 +247,7 @@ describe("HomeScreen", () => {
     fireEvent.click(screen.getByLabelText("Instellingen voor ouders"));
     expect(screen.getByTestId("app-version").textContent).toMatch(/^Versie /);
     expect(screen.getByTestId("pwa-update").textContent).toBe("Controleer op update");
-    expect(screen.getByTestId("mini-printer").textContent).toContain("Mini-printer (test)");
+    expect(screen.getByTestId("mini-printer").textContent).toContain("Mini-printer");
+    expect(screen.getByTestId("mini-printer").textContent).not.toContain("Mini-printer (test)");
   });
 });
