@@ -63,6 +63,8 @@ export function MiniPrinterTest() {
       await printTestReceipt(printer, protocol, ({ sent, total }) => {
         const percent = total === 0 ? 100 : Math.round((sent / total) * 100);
         setStatus(`Bezig met printen via ${printer.name}… ${percent}%`);
+        const replies = recentPrinterMessages();
+        if (replies.length > 0) setPrinterLines(replies);
       });
       const replies = recentPrinterMessages();
       if (replies.length > 0) setPrinterLines(replies);

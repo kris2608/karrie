@@ -5,7 +5,10 @@ export const PRINTER_DPI = 203;
 
 /** Conservative Web Bluetooth payload so Android Chrome buffers stay stable. */
 export const BLE_CHUNK_SIZE = 100;
-export const BLE_CHUNK_DELAY_MS = 18;
+/** Pause between 100-byte raster chunks. 50 ms is safer for Android Chrome + V3.1.10. */
+export const BLE_CHUNK_DELAY_MS = 50;
+/** Pause between separate control frames (enable, wake, density, feed, stop). */
+export const BLE_STEP_DELAY_MS = 50;
 
 /** Many LuckPrinter firmwares accept at most 255 raster rows per GS v 0 block. */
 export const MAX_RASTER_ROWS = 255;
@@ -54,9 +57,10 @@ export const CMD_STOP_LUJIANG = Uint8Array.of(0x10, 0xff, 0xf1, 0x45);
 export const CMD_ENABLE_AIYIN = Uint8Array.of(0x10, 0xff, 0xfe, 0x01);
 export const CMD_STOP_AIYIN = Uint8Array.of(0x10, 0xff, 0xfe, 0x45);
 export const CMD_DENSITY_MEDIUM = Uint8Array.of(0x10, 0xff, 0x10, 0x00, 0x01);
+/** AiYin / label-gap paper select. Continuous roll: `02`. Not used on Lujiang F103. */
 export const CMD_PAPER_CONTINUOUS = Uint8Array.of(0x10, 0xff, 0x84, 0x02);
 export const CMD_WAKE = new Uint8Array(12);
-export const CMD_FEED_DOTS = Uint8Array.of(0x1b, 0x4a, 0x60);
+export const CMD_FEED_DOTS = Uint8Array.of(0x1b, 0x4a, 0x50);
 export const CMD_FORM_FEED = Uint8Array.of(0x1d, 0x0c);
 export const CMD_QUERY_ALL_INFO = Uint8Array.of(0x10, 0xff, 0x70);
 export const CMD_QUERY_STATUS = Uint8Array.of(0x10, 0xff, 0x40);

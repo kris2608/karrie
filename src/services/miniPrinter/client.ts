@@ -1,13 +1,14 @@
 import {
   BLE_CHUNK_DELAY_MS,
   BLE_CHUNK_SIZE,
+  BLE_STEP_DELAY_MS,
   CMD_QUERY_ALL_INFO,
   CMD_QUERY_STATUS,
   KNOWN_PRINTER_CHANNELS,
   OPTIONAL_PRINTER_SERVICES,
 } from "./constants";
 import { dataViewToBytes, formatPrinterPayload } from "./notify";
-import { buildPrintJob, chunkBytes, type PrinterProtocol } from "./protocol";
+import { buildPrintSteps, chunkBytes, type PrinterProtocol } from "./protocol";
 import { canvasToPrinterRaster, type PackedRaster } from "./raster";
 import { renderTestReceiptCanvas } from "./receipt";
 
@@ -39,6 +40,7 @@ type Channel = {
 
 let activeSession: MiniPrinterSession | null = null;
 const notifyLog: string[] = [];
+const NOTIFY_LOG_LIMIT = 40;
 
 function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -67,7 +69,7 @@ export function recentPrinterMessages(): string[] {
 
 function rememberNotify(line: string, onNotify?: (line: string) => void): void {
   notifyLog.push(line);
-  if (notifyLog.length > 12) notifyLog.shift();
+  if (notifyLog.length > NOTIFY_LOG_LIMIT) notifyLog.shift();
   onNotify?.(line);
 }
 
@@ -111,15 +113,19 @@ async function writeBytes(
   data: Uint8Array,
   sleep: (ms: number) => Promise<void>,
   onProgress?: (progress: PrintProgress) => void,
-): Promise<void> {
+  progressOffset = 0,
+  progressTotal?: number,
+): Promise<number> {
   const chunks = chunkBytes(data, BLE_CHUNK_SIZE);
+  const total = progressTotal ?? chunks.length;
   for (let index = 0; index < chunks.length; index += 1) {
     const chunk = chunks[index];
     if (!chunk) continue;
     await writeChunk(characteristic, chunk);
-    onProgress?.({ sent: index + 1, total: chunks.length });
+    onProgress?.({ sent: progressOffset + index + 1, total });
     if (index < chunks.length - 1) await sleep(BLE_CHUNK_DELAY_MS);
   }
+  return chunks.length;
 }
 
 async function findKnownChannel(server: BluetoothRemoteGATTServer): Promise<Channel | null> {
@@ -200,8 +206,14 @@ function createSession(
       return recentPrinterMessages();
     },
     async printRaster(raster, protocol, onProgress) {
-      const job = buildPrintJob(raster.bytes, raster.height, protocol);
-      await writeBytes(write, job, sleep, onProgress);
+      const steps = buildPrintSteps(raster.bytes, raster.height, protocol);
+      const total = steps.reduce((sum, item) => sum + chunkBytes(item.bytes, BLE_CHUNK_SIZE).length, 0);
+      let sent = 0;
+      for (const item of steps) {
+        rememberNotify(item.label, onNotify);
+        sent += await writeBytes(write, item.bytes, sleep, onProgress, sent, total);
+        await sleep(BLE_STEP_DELAY_MS);
+      }
       await sleep(280);
     },
     async printCanvas(canvas, protocol, onProgress) {
