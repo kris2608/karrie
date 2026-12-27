@@ -62,10 +62,20 @@ function stripShutdownPrefix(bytes: Uint8Array): Uint8Array {
   return bytes;
 }
 
-function isOkReply(bytes: Uint8Array): boolean {
+function isAsciiLetter(value: number): boolean {
+  return (value >= 0x41 && value <= 0x5a) || (value >= 0x61 && value <= 0x7a);
+}
+
+function isOkOrErReply(bytes: Uint8Array): boolean {
   if (bytes.length < 2) return false;
   const text = String.fromCharCode(bytes[0] ?? 0, bytes[1] ?? 0).toUpperCase();
-  return text === "OK";
+  return text === "OK" || text === "ER";
+}
+
+function isAsciiLetterPayload(payload: Uint8Array): boolean {
+  if (payload.length === 1) return isAsciiLetter(payload[0] ?? 0);
+  if (payload.length === 2) return isAsciiLetter(payload[0] ?? 0) && isAsciiLetter(payload[1] ?? 0);
+  return false;
 }
 
 /** Encode `10 FF 12 HH LL` with big-endian minutes. 30 min is `10 FF 12 00 1E`. */
@@ -76,14 +86,15 @@ export function encodeShutdownCommand(minutes: number): Uint8Array {
 
 /**
  * Parse a `10 FF 13` notify payload.
- * 2+ bytes are big-endian minutes; 1 byte is used as-is (DP-L13 firmware).
- * Implausible values, timeouts, and unsupported replies become `null`.
+ * After an optional `10 FF 13` prefix, 2 bytes are big-endian minutes and 1 byte is used as-is.
+ * ASCII `"OK"` / `"ER"`, stray letters such as `'R'` (`0x52` = 82), and multi-chunk strings become `null`.
  */
 export function parseShutdownMinutes(bytes: Uint8Array | null | undefined): number | null {
   if (!bytes || bytes.length === 0) return null;
   const payload = stripShutdownPrefix(bytes);
-  if (payload.length === 0 || isOkReply(payload)) return null;
-  if (payload.length >= 2) {
+  if (payload.length === 0 || payload.length > 2) return null;
+  if (isOkOrErReply(payload) || isAsciiLetterPayload(payload)) return null;
+  if (payload.length === 2) {
     return plausibleMinutes(((payload[0] ?? 0) << 8) | (payload[1] ?? 0));
   }
   return plausibleMinutes(payload[0] ?? 0);

@@ -46,11 +46,43 @@ export function parseBatteryFromAllInfo(payload: string | Uint8Array | null | un
   return clampBatteryPercent(Number(last));
 }
 
-/** Parse `10 FF 40` notify: 1 status byte, or `FF xx` error form. */
+function stripStatusPadding(bytes: Uint8Array): Uint8Array {
+  let end = bytes.length;
+  while (end > 0) {
+    const value = bytes[end - 1] ?? 0;
+    if (value === 0x00 || value === 0x0a || value === 0x0d) {
+      end -= 1;
+      continue;
+    }
+    break;
+  }
+  return end === bytes.length ? bytes : bytes.subarray(0, end);
+}
+
+function isAsciiOkReply(bytes: Uint8Array): boolean {
+  const payload = stripStatusPadding(bytes);
+  if (payload.length !== 2) return false;
+  const first = payload[0] ?? 0;
+  const second = payload[1] ?? 0;
+  return (first === 0x4f || first === 0x6f) && (second === 0x4b || second === 0x6b);
+}
+
+/** Drop a leftover `0x4F` (`"O"`) that PR #74 stored after parsing ASCII `"OK"`. */
+function sanitizeSavedStatusByte(statusByte: number): number | null {
+  return statusByte === 0x4f ? null : statusByte;
+}
+
+/**
+ * Parse `10 FF 40` notify.
+ * ASCII `"OK"` is ready (`0x00`). `FF xx` is the documented error form.
+ * A single byte is the status bitmask. Any other multi-byte payload is ignored.
+ */
 export function parsePrinterStatusByte(bytes: Uint8Array | null | undefined): number | null {
   if (!bytes || bytes.length === 0) return null;
-  if (bytes.length >= 2 && bytes[0] === 0xff) return bytes[1] ?? null;
-  return bytes[0] ?? null;
+  if (isAsciiOkReply(bytes)) return 0x00;
+  if (bytes.length === 2 && bytes[0] === 0xff) return bytes[1] ?? null;
+  if (bytes.length === 1) return bytes[0] ?? null;
+  return null;
 }
 
 export function printerStatusWarnings(statusByte: number | null | undefined): string[] {
@@ -98,7 +130,8 @@ export function readSavedPrinterHealth(
     const parsed = JSON.parse(raw) as Partial<MiniPrinterHealth>;
     return {
       batteryPercent: typeof parsed.batteryPercent === "number" ? clampBatteryPercent(parsed.batteryPercent) : null,
-      statusByte: typeof parsed.statusByte === "number" ? parsed.statusByte & 0xff : null,
+      statusByte:
+        typeof parsed.statusByte === "number" ? sanitizeSavedStatusByte(parsed.statusByte & 0xff) : null,
     };
   } catch {
     return { batteryPercent: null, statusByte: null };

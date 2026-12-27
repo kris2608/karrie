@@ -149,7 +149,9 @@ describe("MiniPrinterSettings", () => {
   });
 
   it("lets a parent pick a shutdown time and paper type", async () => {
+    const session = printerSession("Zakprinter");
     markMiniPrinterPaired({ id: "p1", name: "Zakprinter" });
+    currentMiniPrinter.mockReturnValue(session);
     saveShutdownPreference({ id: "p1", name: "Zakprinter" }, 30, true);
     setMiniPrinterShutdownMinutes.mockResolvedValue({
       shutdownMinutes: 20,
@@ -174,6 +176,32 @@ describe("MiniPrinterSettings", () => {
     fireEvent.click(screen.getByTestId("mini-printer-paper-labels"));
     await waitFor(() => expect(screen.getByTestId("mini-printer-status").textContent).toBe("Papiertype: stickers / labels."));
     expect(setMiniPrinterPaperType).toHaveBeenCalledWith("labels");
+  });
+
+  it("saves shutdown and paper type locally when the printer is not connected", async () => {
+    markMiniPrinterPaired({ id: "p1", name: "Zakprinter" });
+    saveShutdownPreference({ id: "p1", name: "Zakprinter" }, 30, true);
+    setMiniPrinterShutdownMinutes.mockImplementation(async (minutes: number) => {
+      saveShutdownPreference({ id: "p1", name: "Zakprinter" }, minutes, true);
+      return readMiniPrinterParentSnapshot();
+    });
+    setMiniPrinterPaperType.mockImplementation(async (paperType: "continuous" | "labels") => {
+      savePaperType(paperType);
+      return readMiniPrinterParentSnapshot();
+    });
+    render(<MiniPrinterSettings />);
+    fireEvent.click(screen.getByTestId("mini-printer-shutdown-20"));
+    await waitFor(() =>
+      expect(screen.getByTestId("mini-printer-status").textContent).toBe("Opgeslagen · wordt ingesteld bij de volgende print"),
+    );
+    expect(setMiniPrinterShutdownMinutes).toHaveBeenCalledWith(20);
+    expect(connectMiniPrinter).not.toHaveBeenCalled();
+    expect(screen.getByTestId("mini-printer-shutdown-20").getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByTestId("mini-printer-paper-labels"));
+    await waitFor(() => expect(screen.getByTestId("mini-printer-paper-labels").getAttribute("aria-checked")).toBe("true"));
+    expect(setMiniPrinterPaperType).toHaveBeenCalledWith("labels");
+    expect(connectMiniPrinter).not.toHaveBeenCalled();
+    expect(screen.getByTestId("mini-printer-status").textContent).toBe("Opgeslagen · wordt ingesteld bij de volgende print");
   });
 
   it("sends a test print from the paired state", async () => {
