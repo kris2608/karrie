@@ -3,10 +3,10 @@ export const PRINTER_WIDTH_PX = 384;
 export const PRINTER_BYTES_PER_ROW = 48;
 export const PRINTER_DPI = 203;
 
-/** Conservative Web Bluetooth payload so Android Chrome buffers stay stable. */
-export const BLE_CHUNK_SIZE = 100;
-/** Pause between 100-byte raster chunks. 50 ms is safer for Android Chrome + V3.1.10. */
-export const BLE_CHUNK_DELAY_MS = 50;
+/** BLE 4.0 ATT payload: default MTU 23 minus 3. Android Chrome can reject larger writes. */
+export const BLE_CHUNK_SIZE = 20;
+/** Pause between 20-byte raster chunks so a compact slip still finishes in a few seconds. */
+export const BLE_CHUNK_DELAY_MS = 15;
 /** Pause between separate control frames (enable, wake, density, feed, stop). */
 export const BLE_STEP_DELAY_MS = 50;
 

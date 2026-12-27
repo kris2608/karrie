@@ -4,7 +4,8 @@ export const TEST_RECEIPT_TITLE = "KARRIE";
 export const TEST_RECEIPT_SUBTITLE = "Testprint gelukt!";
 export const TEST_RECEIPT_ITEMS = ["Bananen", "Melk"] as const;
 
-const RECEIPT_HEIGHT = 332;
+/** Compact slip so 20-byte BLE chunks finish in about 6–8 seconds. */
+export const TEST_RECEIPT_HEIGHT = 216;
 
 export function formatReceiptTimestamp(now: Date): string {
   return new Intl.DateTimeFormat("nl-NL", {
@@ -38,7 +39,7 @@ function drawDashedRule(ctx: CanvasRenderingContext2D, x1: number, x2: number, y
 /** Crisp 384 px monochrome test slip for the 58 mm Crafts & Co. printer. */
 export function drawTestReceipt(ctx: CanvasRenderingContext2D, now: Date): void {
   const width = PRINTER_WIDTH_PX;
-  const height = RECEIPT_HEIGHT;
+  const height = TEST_RECEIPT_HEIGHT;
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, width, height);
 
@@ -53,28 +54,28 @@ export function drawTestReceipt(ctx: CanvasRenderingContext2D, now: Date): void 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  ctx.font = "800 42px Nunito, 'Trebuchet MS', sans-serif";
-  ctx.fillText(TEST_RECEIPT_TITLE, width / 2, 52);
+  ctx.font = "800 36px Nunito, 'Trebuchet MS', sans-serif";
+  ctx.fillText(TEST_RECEIPT_TITLE, width / 2, 40);
 
-  ctx.font = "700 26px Nunito, 'Trebuchet MS', sans-serif";
-  ctx.fillText(TEST_RECEIPT_SUBTITLE, width / 2, 98);
+  ctx.font = "700 22px Nunito, 'Trebuchet MS', sans-serif";
+  ctx.fillText(TEST_RECEIPT_SUBTITLE, width / 2, 74);
 
-  ctx.font = "700 18px Nunito, 'Trebuchet MS', sans-serif";
-  ctx.fillText(formatReceiptTimestamp(now), width / 2, 136);
+  ctx.font = "700 16px Nunito, 'Trebuchet MS', sans-serif";
+  ctx.fillText(formatReceiptTimestamp(now), width / 2, 102);
 
-  drawDashedRule(ctx, 36, width - 36, 164);
+  drawDashedRule(ctx, 36, width - 36, 122);
 
   ctx.textAlign = "left";
-  ctx.font = "700 26px Nunito, 'Trebuchet MS', sans-serif";
+  ctx.font = "700 22px Nunito, 'Trebuchet MS', sans-serif";
   TEST_RECEIPT_ITEMS.forEach((item, index) => {
-    const top = 188 + index * 48;
-    drawCheckbox(ctx, 36, top, 28);
-    ctx.fillText(item, 80, top + 16);
+    const top = 138 + index * 32;
+    drawCheckbox(ctx, 36, top, 22);
+    ctx.fillText(item, 70, top + 12);
   });
 
   ctx.textAlign = "center";
-  ctx.font = "700 16px Nunito, 'Trebuchet MS', sans-serif";
-  ctx.fillText("58 mm · 384 px", width / 2, 304);
+  ctx.font = "700 14px Nunito, 'Trebuchet MS', sans-serif";
+  ctx.fillText("58 mm · 384 px", width / 2, 198);
 }
 
 export async function renderTestReceiptCanvas(now = new Date()): Promise<HTMLCanvasElement> {
@@ -88,7 +89,7 @@ export async function renderTestReceiptCanvas(now = new Date()): Promise<HTMLCan
 
   const canvas = document.createElement("canvas");
   canvas.width = PRINTER_WIDTH_PX;
-  canvas.height = RECEIPT_HEIGHT;
+  canvas.height = TEST_RECEIPT_HEIGHT;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Kan geen printcanvas maken.");
   drawTestReceipt(context, now);

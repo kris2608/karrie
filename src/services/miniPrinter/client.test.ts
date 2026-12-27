@@ -1,7 +1,12 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { connectMiniPrinter, recentPrinterMessages, resetMiniPrinterForTests } from "./client";
-import { BLE_CHUNK_DELAY_MS, BLE_STEP_DELAY_MS, CHAR_FF01_NOTIFY, CHAR_FF02_WRITE, SERVICE_FF00 } from "./constants";
+import {
+  connectMiniPrinter,
+  describePrinterError,
+  recentPrinterMessages,
+  resetMiniPrinterForTests,
+} from "./client";
+import { BLE_CHUNK_DELAY_MS, BLE_CHUNK_SIZE, BLE_STEP_DELAY_MS, CHAR_FF01_NOTIFY, CHAR_FF02_WRITE, SERVICE_FF00 } from "./constants";
 
 type Written = Uint8Array[];
 
@@ -10,7 +15,14 @@ function bytesFrom(value: BufferSource): Uint8Array {
   return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
 }
 
-function mockCharacteristic(uuid: string, properties: Partial<BluetoothCharacteristicProperties>, written: Written) {
+type WriteImpl = (value: BufferSource) => Promise<void>;
+
+function mockCharacteristic(
+  uuid: string,
+  properties: Partial<BluetoothCharacteristicProperties>,
+  written: Written,
+  writes?: { withoutResponse?: WriteImpl; withResponse?: WriteImpl; legacy?: WriteImpl },
+) {
   const characteristic = {
     uuid,
     properties: {
@@ -33,12 +45,24 @@ function mockCharacteristic(uuid: string, properties: Partial<BluetoothCharacter
       this.listeners.set(type, set);
     },
     async writeValueWithoutResponse(value: BufferSource) {
+      if (writes?.withoutResponse) {
+        await writes.withoutResponse(value);
+        return;
+      }
       written.push(bytesFrom(value));
     },
     async writeValueWithResponse(value: BufferSource) {
+      if (writes?.withResponse) {
+        await writes.withResponse(value);
+        return;
+      }
       written.push(bytesFrom(value));
     },
     async writeValue(value: BufferSource) {
+      if (writes?.legacy) {
+        await writes.legacy(value);
+        return;
+      }
       written.push(bytesFrom(value));
     },
     async startNotifications() {
@@ -48,8 +72,11 @@ function mockCharacteristic(uuid: string, properties: Partial<BluetoothCharacter
   return characteristic as unknown as BluetoothRemoteGATTCharacteristic;
 }
 
-function mockPrinter(written: Written) {
-  const write = mockCharacteristic(CHAR_FF02_WRITE, { writeWithoutResponse: true, write: true }, written);
+function mockPrinter(
+  written: Written,
+  writes?: { withoutResponse?: WriteImpl; withResponse?: WriteImpl; legacy?: WriteImpl },
+) {
+  const write = mockCharacteristic(CHAR_FF02_WRITE, { writeWithoutResponse: true, write: true }, written, writes);
   const notify = mockCharacteristic(CHAR_FF01_NOTIFY, { notify: true }, written);
   const service = {
     uuid: SERVICE_FF00,
@@ -94,6 +121,7 @@ function mockPrinter(written: Written) {
 
 afterEach(() => {
   resetMiniPrinterForTests();
+  vi.unstubAllGlobals();
 });
 
 describe("connectMiniPrinter", () => {
@@ -119,11 +147,18 @@ describe("connectMiniPrinter", () => {
     expect(written.some((chunk) => chunk[0] === 0x10 && chunk[1] === 0xff && chunk[2] === 0x84)).toBe(false);
     expect(written.some((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a && chunk[2] === 0x50)).toBe(true);
     expect([...written.at(-1)!]).toEqual([0x10, 0xff, 0xf1, 0x45]);
-    expect(written.every((chunk) => chunk.length <= 100)).toBe(true);
+    expect(written.every((chunk) => chunk.length <= BLE_CHUNK_SIZE)).toBe(true);
     expect(sleep).toHaveBeenCalledWith(BLE_STEP_DELAY_MS);
     expect(sleep).toHaveBeenCalledWith(BLE_CHUNK_DELAY_MS);
     expect(recentPrinterMessages()).toEqual(
-      expect.arrayContaining(["Stap: enable", "Stap: wake", "Stap: density", "Stap: feed/stop", "Stap: stop"]),
+      expect.arrayContaining([
+        "Stap: enable",
+        "Stap: wake",
+        "Stap: density",
+        "Stap: feed/stop",
+        "Stap: stop",
+        "Schrijfmodus: writeWithoutResponse",
+      ]),
     );
     expect(recentPrinterMessages().some((line) => /^Stap: raster \(\d+ chunks\)$/.test(line))).toBe(true);
   });
@@ -143,5 +178,74 @@ describe("connectMiniPrinter", () => {
     expect(written.some((chunk) => chunk[0] === 0x1d && chunk[1] === 0x0c)).toBe(true);
     expect([...written.at(-1)!]).toEqual([0x10, 0xff, 0xfe, 0x45]);
     expect(recentPrinterMessages()).toEqual(expect.arrayContaining(["Stap: paper", "Stap: enable", "Stap: feed/stop"]));
+  });
+
+  it("falls back to writeValueWithResponse after a GATT NotSupportedError", async () => {
+    const written: Written = [];
+    const withoutResponse = vi.fn(async () => {
+      throw new DOMException("GATT operation not permitted.", "NotSupportedError");
+    });
+    const withResponse = vi.fn(async (value: BufferSource) => {
+      written.push(bytesFrom(value));
+    });
+    const { bluetooth } = mockPrinter(written, { withoutResponse, withResponse });
+    const sleep = vi.fn(async () => undefined);
+    const session = await connectMiniPrinter({ bluetooth, sleep });
+    written.length = 0;
+    const raster = { width: 384, height: 1, bytesPerRow: 48, bytes: new Uint8Array(48) };
+    await session.printRaster(raster, "lujiang");
+    expect(withoutResponse).toHaveBeenCalled();
+    expect(withResponse).toHaveBeenCalled();
+    expect([...written[0]!]).toEqual([0x10, 0xff, 0xf1, 0x03]);
+    expect(recentPrinterMessages()).toEqual(
+      expect.arrayContaining([
+        "writeWithoutResponse faalde (NotSupportedError: GATT operation not permitted.); val terug op writeValueWithResponse.",
+        "Schrijfmodus: writeValueWithResponse",
+      ]),
+    );
+  });
+
+  it("feeds paper with enable, wake, ESC J, and stop only", async () => {
+    const written: Written = [];
+    const { bluetooth } = mockPrinter(written);
+    const sleep = vi.fn(async () => undefined);
+    const session = await connectMiniPrinter({ bluetooth, sleep });
+    written.length = 0;
+    await session.feedPaper("lujiang");
+    expect(written.map((chunk) => [...chunk])).toEqual([
+      [0x10, 0xff, 0xf1, 0x03],
+      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      [0x1b, 0x4a, 0x50],
+      [0x10, 0xff, 0xf1, 0x45],
+    ]);
+    expect(written.some((chunk) => chunk[0] === 0x1d && chunk[1] === 0x76)).toBe(false);
+    expect(written.some((chunk) => chunk[0] === 0x10 && chunk[1] === 0xff && chunk[2] === 0x10)).toBe(false);
+    expect(recentPrinterMessages()).toEqual(expect.arrayContaining(["Stap: enable", "Stap: wake", "Stap: feed", "Stap: stop"]));
+  });
+
+  it("logs the exact Chrome diagnostic when GATT connect throws", async () => {
+    const bluetooth = {
+      async requestDevice() {
+        throw new DOMException("GATT operation failed for unknown reason.", "NetworkError");
+      },
+    } as unknown as Bluetooth;
+    await expect(connectMiniPrinter({ bluetooth })).rejects.toMatchObject({ name: "NetworkError" });
+    expect(recentPrinterMessages()).toContain("NetworkError: GATT operation failed for unknown reason.");
+  });
+});
+
+describe("describePrinterError", () => {
+  it("reports missing Web Bluetooth only when the API is absent", () => {
+    vi.stubGlobal("navigator", {});
+    expect(describePrinterError(new DOMException("GATT operation not permitted.", "NotSupportedError"))).toBe(
+      "Deze browser ondersteunt geen Web Bluetooth.",
+    );
+  });
+
+  it("keeps GATT NotSupportedError distinct from missing Web Bluetooth", () => {
+    vi.stubGlobal("navigator", { bluetooth: { requestDevice: async () => undefined } });
+    expect(describePrinterError(new DOMException("GATT operation not permitted.", "NotSupportedError"))).toBe(
+      "De printer weigerde dit Bluetooth-commando.",
+    );
   });
 });

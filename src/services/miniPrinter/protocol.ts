@@ -98,7 +98,28 @@ export function buildPrintSteps(raster: Uint8Array, height: number, protocol: Pr
   ];
 }
 
-export function chunkBytes(data: Uint8Array, size = 100): Uint8Array[] {
+/**
+ * Mechanical paper-feed only: enable, wake, ESC J 80 dots, stop.
+ * No density, raster, or printhead heating.
+ */
+export function buildFeedSteps(protocol: PrinterProtocol): PrintStep[] {
+  if (protocol === "aiyin") {
+    return [
+      step("enable", "Stap: enable", CMD_ENABLE_AIYIN),
+      step("wake", "Stap: wake", CMD_WAKE),
+      step("feed", "Stap: feed", CMD_FEED_DOTS),
+      step("stop", "Stap: stop", CMD_STOP_AIYIN),
+    ];
+  }
+  return [
+    step("enable", "Stap: enable", CMD_ENABLE_LUJIANG),
+    step("wake", "Stap: wake", CMD_WAKE),
+    step("feed", "Stap: feed", CMD_FEED_DOTS),
+    step("stop", "Stap: stop", CMD_STOP_LUJIANG),
+  ];
+}
+
+export function chunkBytes(data: Uint8Array, size = BLE_CHUNK_SIZE): Uint8Array[] {
   if (size <= 0) throw new Error("Chunkgrootte moet groter dan 0 zijn.");
   const chunks: Uint8Array[] = [];
   for (let offset = 0; offset < data.length; offset += size) {

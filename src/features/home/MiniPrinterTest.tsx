@@ -4,6 +4,7 @@ import {
   connectMiniPrinter,
   currentMiniPrinter,
   describePrinterError,
+  feedTestPaper,
   isSecureBluetoothContext,
   isWebBluetoothSupported,
   printTestReceipt,
@@ -13,7 +14,7 @@ import {
   type PrinterProtocol,
 } from "../../services/miniPrinter";
 
-type PrinterUiState = "idle" | "connecting" | "printing" | "success" | "error";
+type PrinterUiState = "idle" | "connecting" | "printing" | "feeding" | "success" | "error";
 
 function supportNote(): string | null {
   if (!isWebBluetoothSupported()) return "Web Bluetooth werkt in Chrome op Android of de computer.";
@@ -34,48 +35,72 @@ export function MiniPrinterTest() {
     setSession(currentMiniPrinter());
   }, []);
 
-  const busy = state === "connecting" || state === "printing";
+  const busy = state === "connecting" || state === "printing" || state === "feeding";
   const connected = Boolean(session?.connected);
   const buttonLabel = connected ? "Testprint" : "Verbind & testprint";
+
+  function showPrinterLines(lines: string[]): void {
+    const replies = recentPrinterMessages();
+    setPrinterLines(replies.length > 0 ? replies : [...lines]);
+  }
+
+  async function ensurePrinter(lines: string[]): Promise<MiniPrinterSession> {
+    let printer = currentMiniPrinter();
+    if (printer) return printer;
+    setState("connecting");
+    setStatus("Verbinden… Kies de mini-printer in het Bluetooth-venster.");
+    printer = await connectMiniPrinter({
+      onNotify: (line) => {
+        lines.push(line);
+        setPrinterLines([...lines]);
+      },
+    });
+    setSession(printer);
+    setStatus(`Verbonden met ${printer.name}. Printerinfo ophalen…`);
+    const info = await printer.queryPrinter();
+    if (info.length > 0) setPrinterLines(info);
+    return printer;
+  }
 
   async function runTestPrint(): Promise<void> {
     if (unsupported || busy) return;
     const lines: string[] = [];
     try {
-      let printer = currentMiniPrinter();
-      if (!printer) {
-        setState("connecting");
-        setStatus("Verbinden… Kies de mini-printer in het Bluetooth-venster.");
-        printer = await connectMiniPrinter({
-          onNotify: (line) => {
-            lines.push(line);
-            setPrinterLines([...lines]);
-          },
-        });
-        setSession(printer);
-        setStatus(`Verbonden met ${printer.name}. Printerinfo ophalen…`);
-        const info = await printer.queryPrinter();
-        if (info.length > 0) setPrinterLines(info);
-      }
-
+      const printer = await ensurePrinter(lines);
       setState("printing");
       setStatus(`Bezig met printen via ${printer.name}…`);
       await printTestReceipt(printer, protocol, ({ sent, total }) => {
         const percent = total === 0 ? 100 : Math.round((sent / total) * 100);
         setStatus(`Bezig met printen via ${printer.name}… ${percent}%`);
-        const replies = recentPrinterMessages();
-        if (replies.length > 0) setPrinterLines(replies);
+        showPrinterLines(lines);
       });
-      const replies = recentPrinterMessages();
-      if (replies.length > 0) setPrinterLines(replies);
+      showPrinterLines(lines);
       setState("success");
       setStatus(`Testprint verstuurd naar ${printer.name}.`);
     } catch (error) {
       setSession(currentMiniPrinter());
       setState("error");
       setStatus(describePrinterError(error));
-      const replies = recentPrinterMessages();
-      if (replies.length > 0) setPrinterLines(replies);
+      showPrinterLines(lines);
+    }
+  }
+
+  async function runFeedPaper(): Promise<void> {
+    if (unsupported || busy) return;
+    const lines: string[] = [];
+    try {
+      const printer = await ensurePrinter(lines);
+      setState("feeding");
+      setStatus(`Papier doorschuiven via ${printer.name}…`);
+      await feedTestPaper(printer, protocol);
+      showPrinterLines(lines);
+      setState("success");
+      setStatus(`Papier doorgeschoven op ${printer.name}.`);
+    } catch (error) {
+      setSession(currentMiniPrinter());
+      setState("error");
+      setStatus(describePrinterError(error));
+      showPrinterLines(lines);
     }
   }
 
@@ -111,16 +136,28 @@ export function MiniPrinterTest() {
               );
             })}
           </div>
-          <PressButton
-            variant="primary"
-            size="s"
-            wide
-            data-testid="mini-printer-print"
-            disabled={busy}
-            onClick={() => void runTestPrint()}
-          >
-            {busy ? (state === "connecting" ? "Verbinden…" : "Printen…") : buttonLabel}
-          </PressButton>
+          <div className="mini-printer-actions">
+            <PressButton
+              variant="primary"
+              size="s"
+              wide
+              data-testid="mini-printer-print"
+              disabled={busy}
+              onClick={() => void runTestPrint()}
+            >
+              {state === "connecting" ? "Verbinden…" : state === "printing" ? "Printen…" : buttonLabel}
+            </PressButton>
+            <PressButton
+              variant="secondary"
+              size="s"
+              wide
+              data-testid="mini-printer-feed"
+              disabled={busy}
+              onClick={() => void runFeedPaper()}
+            >
+              {state === "feeding" ? "Doorschuiven…" : "Papier doorschuiven"}
+            </PressButton>
+          </div>
         </>
       )}
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PRINTER_BYTES_PER_ROW } from "./constants";
-import { buildPrintSteps, buildRasterCommand, chunkBytes, splitRasterCommands } from "./protocol";
+import { BLE_CHUNK_SIZE } from "./constants";
+import { buildFeedSteps, buildPrintSteps, buildRasterCommand, chunkBytes, splitRasterCommands } from "./protocol";
 
 function blankRaster(height: number): Uint8Array {
   return new Uint8Array(PRINTER_BYTES_PER_ROW * height);
@@ -75,14 +76,27 @@ describe("buildPrintSteps", () => {
   });
 });
 
+describe("buildFeedSteps", () => {
+  it("sends only enable, wake, feed, and stop for Lujiang", () => {
+    const steps = buildFeedSteps("lujiang");
+    expect(steps.map((item) => item.id)).toEqual(["enable", "wake", "feed", "stop"]);
+    expect(bytesEqual(steps[0]?.bytes, [0x10, 0xff, 0xf1, 0x03])).toBe(true);
+    expect(steps[1]?.bytes).toHaveLength(12);
+    expect(bytesEqual(steps[2]?.bytes, [0x1b, 0x4a, 0x50])).toBe(true);
+    expect(bytesEqual(steps[3]?.bytes, [0x10, 0xff, 0xf1, 0x45])).toBe(true);
+    expect(steps.some((item) => item.id === "raster" || item.id === "density")).toBe(false);
+  });
+});
+
 describe("chunkBytes", () => {
-  it("splits payloads into conservative BLE chunks", () => {
-    const data = Uint8Array.from({ length: 250 }, (_, index) => index);
-    const chunks = chunkBytes(data, 100);
+  it("splits payloads into 20-byte BLE chunks", () => {
+    expect(BLE_CHUNK_SIZE).toBe(20);
+    const data = Uint8Array.from({ length: 50 }, (_, index) => index);
+    const chunks = chunkBytes(data);
     expect(chunks).toHaveLength(3);
-    expect(chunks[0]).toHaveLength(100);
-    expect(chunks[1]).toHaveLength(100);
-    expect(chunks[2]).toHaveLength(50);
-    expect(chunks[2]?.[0]).toBe(200);
+    expect(chunks[0]).toHaveLength(20);
+    expect(chunks[1]).toHaveLength(20);
+    expect(chunks[2]).toHaveLength(10);
+    expect(chunks[2]?.[0]).toBe(40);
   });
 });
