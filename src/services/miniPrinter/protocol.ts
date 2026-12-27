@@ -1,4 +1,5 @@
 import {
+  BLE_CHUNK_SIZE,
   CMD_DENSITY_MEDIUM,
   CMD_ENABLE_AIYIN,
   CMD_ENABLE_LUJIANG,
@@ -14,6 +15,14 @@ import {
 
 export type PrinterProtocol = "lujiang" | "aiyin";
 
+export type PrintStepId = "enable" | "wake" | "density" | "paper" | "raster" | "feed" | "stop";
+
+export type PrintStep = {
+  id: PrintStepId;
+  label: string;
+  bytes: Uint8Array;
+};
+
 export const PRINTER_PROTOCOL_OPTIONS: ReadonlyArray<{ id: PrinterProtocol; label: string }> = [
   { id: "lujiang", label: "Standaard (F103)" },
   { id: "aiyin", label: "Alternatief (FE01)" },
@@ -28,6 +37,10 @@ function concatBytes(parts: readonly Uint8Array[]): Uint8Array {
     offset += part.length;
   }
   return out;
+}
+
+function step(id: PrintStepId, label: string, bytes: Uint8Array): PrintStep {
+  return { id, label, bytes };
 }
 
 /** ESC/POS GS v 0 raster header + packed bits. Mode 0, 48 bytes per row. */
@@ -50,32 +63,39 @@ export function splitRasterCommands(raster: Uint8Array, height: number, bytesPer
   return commands;
 }
 
-export function enableCommand(protocol: PrinterProtocol): Uint8Array {
-  return protocol === "aiyin" ? CMD_ENABLE_AIYIN : CMD_ENABLE_LUJIANG;
-}
-
-export function stopCommand(protocol: PrinterProtocol): Uint8Array {
-  return protocol === "aiyin" ? CMD_STOP_AIYIN : CMD_STOP_LUJIANG;
-}
-
-export function feedCommands(protocol: PrinterProtocol): Uint8Array[] {
-  return protocol === "aiyin" ? [CMD_FEED_DOTS, CMD_FORM_FEED] : [CMD_FEED_DOTS];
+function rasterSteps(raster: Uint8Array, height: number): PrintStep[] {
+  return splitRasterCommands(raster, height).map((bytes) => {
+    const chunks = Math.max(1, Math.ceil(bytes.length / BLE_CHUNK_SIZE));
+    return step("raster", `Stap: raster (${chunks} chunks)`, bytes);
+  });
 }
 
 /**
- * Full LuckPrinter job: enable, density, continuous paper, wake, raster, feed, stop.
- * Wrong enable/stop pairs are accepted over BLE but never printed, so the variant is explicit.
+ * Crafts & Co. / DP-L1S continuous sequence as separate BLE frames.
+ * Lujiang F103 skips `10 FF 84` (label-gap paper select). AiYin FE01 keeps it.
  */
-export function buildPrintJob(raster: Uint8Array, height: number, protocol: PrinterProtocol): Uint8Array {
-  return concatBytes([
-    enableCommand(protocol),
-    CMD_DENSITY_MEDIUM,
-    CMD_PAPER_CONTINUOUS,
-    CMD_WAKE,
-    ...splitRasterCommands(raster, height),
-    ...feedCommands(protocol),
-    stopCommand(protocol),
-  ]);
+export function buildPrintSteps(raster: Uint8Array, height: number, protocol: PrinterProtocol): PrintStep[] {
+  const rasters = rasterSteps(raster, height);
+  if (protocol === "aiyin") {
+    return [
+      step("density", "Stap: density", CMD_DENSITY_MEDIUM),
+      step("paper", "Stap: paper", CMD_PAPER_CONTINUOUS),
+      step("wake", "Stap: wake", CMD_WAKE),
+      step("enable", "Stap: enable", CMD_ENABLE_AIYIN),
+      ...rasters,
+      step("feed", "Stap: feed/stop", CMD_FEED_DOTS),
+      step("feed", "Stap: form feed", CMD_FORM_FEED),
+      step("stop", "Stap: stop", CMD_STOP_AIYIN),
+    ];
+  }
+  return [
+    step("enable", "Stap: enable", CMD_ENABLE_LUJIANG),
+    step("wake", "Stap: wake", CMD_WAKE),
+    step("density", "Stap: density", CMD_DENSITY_MEDIUM),
+    ...rasters,
+    step("feed", "Stap: feed/stop", CMD_FEED_DOTS),
+    step("stop", "Stap: stop", CMD_STOP_LUJIANG),
+  ];
 }
 
 export function chunkBytes(data: Uint8Array, size = 100): Uint8Array[] {

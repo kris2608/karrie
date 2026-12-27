@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { connectMiniPrinter, resetMiniPrinterForTests } from "./client";
-import { CHAR_FF01_NOTIFY, CHAR_FF02_WRITE, SERVICE_FF00 } from "./constants";
+import { connectMiniPrinter, recentPrinterMessages, resetMiniPrinterForTests } from "./client";
+import { BLE_CHUNK_DELAY_MS, BLE_STEP_DELAY_MS, CHAR_FF01_NOTIFY, CHAR_FF02_WRITE, SERVICE_FF00 } from "./constants";
 
 type Written = Uint8Array[];
 
@@ -109,16 +109,39 @@ describe("connectMiniPrinter", () => {
     expect(written.some((chunk) => chunk[0] === 0x10 && chunk[1] === 0xff && chunk[2] === 0x40)).toBe(true);
 
     written.length = 0;
-    const raster = { width: 384, height: 1, bytesPerRow: 48, bytes: new Uint8Array(48) };
+    sleep.mockClear();
+    const raster = { width: 384, height: 3, bytesPerRow: 48, bytes: new Uint8Array(48 * 3) };
     await session.printRaster(raster, "lujiang");
-    const payload = written.reduce((all, chunk) => {
-      const next = new Uint8Array(all.length + chunk.length);
-      next.set(all);
-      next.set(chunk, all.length);
-      return next;
-    }, new Uint8Array());
-    expect([...payload.subarray(0, 4)]).toEqual([0x10, 0xff, 0xf1, 0x03]);
+    expect([...written[0]!]).toEqual([0x10, 0xff, 0xf1, 0x03]);
+    expect(written[0]).toHaveLength(4);
+    expect(written[1]).toHaveLength(12);
+    expect([...written[2]!]).toEqual([0x10, 0xff, 0x10, 0x00, 0x01]);
+    expect(written.some((chunk) => chunk[0] === 0x10 && chunk[1] === 0xff && chunk[2] === 0x84)).toBe(false);
+    expect(written.some((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a && chunk[2] === 0x50)).toBe(true);
+    expect([...written.at(-1)!]).toEqual([0x10, 0xff, 0xf1, 0x45]);
     expect(written.every((chunk) => chunk.length <= 100)).toBe(true);
-    expect(sleep).toHaveBeenCalled();
+    expect(sleep).toHaveBeenCalledWith(BLE_STEP_DELAY_MS);
+    expect(sleep).toHaveBeenCalledWith(BLE_CHUNK_DELAY_MS);
+    expect(recentPrinterMessages()).toEqual(
+      expect.arrayContaining(["Stap: enable", "Stap: wake", "Stap: density", "Stap: feed/stop", "Stap: stop"]),
+    );
+    expect(recentPrinterMessages().some((line) => /^Stap: raster \(\d+ chunks\)$/.test(line))).toBe(true);
+  });
+
+  it("writes the AiYin FE01 frames separately and includes continuous paper select", async () => {
+    const written: Written = [];
+    const { bluetooth } = mockPrinter(written);
+    const sleep = vi.fn(async () => undefined);
+    const session = await connectMiniPrinter({ bluetooth, sleep });
+    written.length = 0;
+    const raster = { width: 384, height: 1, bytesPerRow: 48, bytes: new Uint8Array(48) };
+    await session.printRaster(raster, "aiyin");
+    expect([...written[0]!]).toEqual([0x10, 0xff, 0x10, 0x00, 0x01]);
+    expect([...written[1]!]).toEqual([0x10, 0xff, 0x84, 0x02]);
+    expect(written[2]).toHaveLength(12);
+    expect([...written[3]!]).toEqual([0x10, 0xff, 0xfe, 0x01]);
+    expect(written.some((chunk) => chunk[0] === 0x1d && chunk[1] === 0x0c)).toBe(true);
+    expect([...written.at(-1)!]).toEqual([0x10, 0xff, 0xfe, 0x45]);
+    expect(recentPrinterMessages()).toEqual(expect.arrayContaining(["Stap: paper", "Stap: enable", "Stap: feed/stop"]));
   });
 });

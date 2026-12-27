@@ -19,8 +19,20 @@ export function formatReceiptTimestamp(now: Date): string {
 
 function drawCheckbox(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
   ctx.strokeStyle = "#000";
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2;
   ctx.strokeRect(x, y, size, size);
+}
+
+function drawDashedRule(ctx: CanvasRenderingContext2D, x1: number, x2: number, y: number): void {
+  ctx.save();
+  ctx.strokeStyle = "#000";
+  ctx.lineWidth = 1;
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  ctx.moveTo(x1, y);
+  ctx.lineTo(x2, y);
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** Crisp 384 px monochrome test slip for the 58 mm Crafts & Co. printer. */
@@ -30,31 +42,30 @@ export function drawTestReceipt(ctx: CanvasRenderingContext2D, now: Date): void 
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, width, height);
 
+  ctx.save();
   ctx.strokeStyle = "#000";
-  ctx.lineWidth = 4;
-  ctx.strokeRect(8, 8, width - 16, height - 16);
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 6]);
+  ctx.strokeRect(12, 12, width - 24, height - 24);
+  ctx.restore();
 
   ctx.fillStyle = "#000";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  ctx.font = "900 46px Nunito, 'Trebuchet MS', sans-serif";
+  ctx.font = "800 42px Nunito, 'Trebuchet MS', sans-serif";
   ctx.fillText(TEST_RECEIPT_TITLE, width / 2, 52);
 
-  ctx.font = "800 28px Nunito, 'Trebuchet MS', sans-serif";
+  ctx.font = "700 26px Nunito, 'Trebuchet MS', sans-serif";
   ctx.fillText(TEST_RECEIPT_SUBTITLE, width / 2, 98);
 
   ctx.font = "700 18px Nunito, 'Trebuchet MS', sans-serif";
   ctx.fillText(formatReceiptTimestamp(now), width / 2, 136);
 
-  ctx.beginPath();
-  ctx.moveTo(28, 164);
-  ctx.lineTo(width - 28, 164);
-  ctx.lineWidth = 3;
-  ctx.stroke();
+  drawDashedRule(ctx, 36, width - 36, 164);
 
   ctx.textAlign = "left";
-  ctx.font = "800 28px Nunito, 'Trebuchet MS', sans-serif";
+  ctx.font = "700 26px Nunito, 'Trebuchet MS', sans-serif";
   TEST_RECEIPT_ITEMS.forEach((item, index) => {
     const top = 188 + index * 48;
     drawCheckbox(ctx, 36, top, 28);
