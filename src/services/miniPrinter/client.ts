@@ -95,6 +95,10 @@ export const PRINTER_RECONNECT_TIMEOUT_MS = 4000;
 export const PRINTER_COMMAND_TIMEOUT_MS = 450;
 /** Pause after `10 FF F1 45` before any shutdown/status command. */
 export const PRINTER_POST_PRINT_SETTLE_MS = 220;
+/** Drain gap so a late `"OK"` notify cannot bleed into the next config/status query. */
+export const PRINTER_COMMAND_SETTLE_MS = 80;
+/** Idle wait while collecting a multi-chunk `10 FF 70` all-info reply. */
+export const PRINTER_ALL_INFO_IDLE_MS = 250;
 
 type Channel = {
   write: BluetoothRemoteGATTCharacteristic;
@@ -344,6 +348,66 @@ function waitForPrinterNotify(timeoutMs: number): Promise<Uint8Array | null> {
   });
 }
 
+function concatNotifyChunks(chunks: readonly Uint8Array[]): Uint8Array {
+  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+  const payload = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    payload.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return payload;
+}
+
+function allInfoLooksComplete(bytes: Uint8Array): boolean {
+  const text = new TextDecoder().decode(bytes).replace(/\0/g, "").trim();
+  const parts = text.split("|");
+  // Require a pipe-delimited payload so a 20-byte split of `|4777` is not treated as `|47`.
+  return parts.length >= 3 && /^\d{1,3}$/.test(parts.at(-1)?.trim() ?? "");
+}
+
+/** Collect 20-byte `10 FF 70` chunks until a trailing `|percent` or a short idle gap. */
+function waitForAllInfoNotify(timeoutMs: number, idleMs: number): Promise<Uint8Array | null> {
+  settlePendingNotify(null);
+  return new Promise((resolve) => {
+    const chunks: Uint8Array[] = [];
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    const collected = () => (chunks.length === 0 ? null : concatNotifyChunks(chunks));
+    const finish = (bytes: Uint8Array | null) => {
+      if (idleTimer) clearTimeout(idleTimer);
+      clearTimeout(overallTimer);
+      if (pendingNotify === onChunk) pendingNotify = null;
+      resolve(bytes);
+    };
+    const onChunk = (bytes: Uint8Array | null) => {
+      if (bytes == null) {
+        finish(collected());
+        return;
+      }
+      chunks.push(bytes);
+      const payload = concatNotifyChunks(chunks);
+      if (allInfoLooksComplete(payload)) {
+        finish(payload);
+        return;
+      }
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => finish(payload), idleMs);
+      pendingNotify = onChunk;
+    };
+    const overallTimer = setTimeout(() => finish(collected()), timeoutMs + idleMs);
+    pendingNotify = onChunk;
+  });
+}
+
+async function settlePrinterCommands(sleep: (ms: number) => Promise<void>): Promise<void> {
+  try {
+    await sleep(PRINTER_COMMAND_SETTLE_MS);
+  } catch {
+    // Ignore a cancelled settle.
+  }
+  settlePendingNotify(null);
+}
+
 async function subscribeNotify(
   characteristic: BluetoothRemoteGATTCharacteristic | null,
   onNotify?: (line: string) => void,
@@ -375,6 +439,18 @@ async function writeCommandAndWait(
 ): Promise<Uint8Array | null> {
   const pending = waitForPrinterNotify(timeoutMs);
   await writeBytes(write, command, sleep, writeState, onNotify);
+  return pending;
+}
+
+async function writeAllInfoAndWait(
+  write: BluetoothRemoteGATTCharacteristic,
+  sleep: (ms: number) => Promise<void>,
+  writeState: WriteState,
+  onNotify: ((line: string) => void) | undefined,
+  timeoutMs: number,
+): Promise<Uint8Array | null> {
+  const pending = waitForAllInfoNotify(timeoutMs, PRINTER_ALL_INFO_IDLE_MS);
+  await writeBytes(write, CMD_QUERY_ALL_INFO, sleep, writeState, onNotify);
   return pending;
 }
 
@@ -426,6 +502,7 @@ function createSession(
       const pending = waitForPrinterNotify(Math.min(commandTimeoutMs, 280));
       await writeBytes(write, encodeShutdownCommand(minutes), sleep, writeState, onNotify);
       await pending;
+      await settlePrinterCommands(sleep);
     },
     async readBatteryPercent() {
       try {
@@ -436,7 +513,8 @@ function createSession(
         // Fall through to the all-info query.
       }
       try {
-        const bytes = await writeCommandAndWait(write, CMD_QUERY_ALL_INFO, sleep, writeState, onNotify, commandTimeoutMs);
+        await settlePrinterCommands(sleep);
+        const bytes = await writeAllInfoAndWait(write, sleep, writeState, onNotify, commandTimeoutMs);
         return parseBatteryFromAllInfo(bytes);
       } catch {
         return null;
@@ -454,6 +532,7 @@ function createSession(
       const pending = waitForPrinterNotify(Math.min(commandTimeoutMs, 280));
       await writeBytes(write, encodePaperTypeCommand(paperType), sleep, writeState, onNotify);
       await pending;
+      await settlePrinterCommands(sleep);
     },
   };
 
@@ -540,21 +619,26 @@ async function tryRememberedDevice(
   }
 }
 
-async function maybeApplyDefaultShutdown(session: MiniPrinterSession): Promise<void> {
+async function maybeApplyShutdownPreference(session: MiniPrinterSession): Promise<void> {
+  const saved = readSavedShutdownMinutes(session);
+  if (saved != null) {
+    await session.setShutdownMinutes(saved);
+    saveShutdownPreference(session, saved, true);
+    return;
+  }
   if (hasShutdownPreference(session)) return;
   await session.setShutdownMinutes(DEFAULT_SHUTDOWN_MINUTES);
   saveShutdownPreference(session, DEFAULT_SHUTDOWN_MINUTES, true);
 }
 
 async function maybeApplySavedPaperType(session: MiniPrinterSession): Promise<void> {
-  if (readSavedPaperType() !== "labels") return;
-  await session.setPaperType("labels");
+  await session.setPaperType(readSavedPaperType());
 }
 
 /** Best-effort first-use setup. Never throws into pairing or printing. */
 async function afterPrinterReady(session: MiniPrinterSession, sleep: (ms: number) => Promise<void>): Promise<void> {
   try {
-    await maybeApplyDefaultShutdown(session);
+    await maybeApplyShutdownPreference(session);
   } catch {
     // Unsupported firmware must not break pairing.
   }
@@ -573,7 +657,7 @@ async function afterPrinterReady(session: MiniPrinterSession, sleep: (ms: number
 async function afterPrintJob(session: MiniPrinterSession, sleep: (ms: number) => Promise<void> = defaultSleep): Promise<void> {
   try {
     await sleep(PRINTER_POST_PRINT_SETTLE_MS);
-    await maybeApplyDefaultShutdown(session);
+    await maybeApplyShutdownPreference(session);
   } catch {
     // First-use shutdown must never undo a finished print.
   }
@@ -609,22 +693,25 @@ export async function refreshMiniPrinterParentState(): Promise<MiniPrinterParent
   const session = currentMiniPrinter();
   if (!session || typeof session.readShutdownMinutes !== "function") return readMiniPrinterParentSnapshot();
   try {
-    await maybeApplyDefaultShutdown(session);
+    await maybeApplyShutdownPreference(session);
   } catch {
     // Keep showing the last known parent settings.
   }
+  await settlePrinterCommands(activeSleep);
   try {
     const minutes = await session.readShutdownMinutes();
     if (minutes != null) saveShutdownPreference(session, minutes, hasShutdownPreference(session) || minutes === DEFAULT_SHUTDOWN_MINUTES);
   } catch {
     // Timeout or unsupported read leaves the stored value.
   }
+  await settlePrinterCommands(activeSleep);
   try {
     const batteryPercent = await session.readBatteryPercent();
     if (batteryPercent != null) savePrinterHealth({ batteryPercent });
   } catch {
     // Battery is informational.
   }
+  await settlePrinterCommands(activeSleep);
   try {
     const statusByte = await session.readPrinterStatus();
     if (statusByte != null) savePrinterHealth({ statusByte });
@@ -636,14 +723,18 @@ export async function refreshMiniPrinterParentState(): Promise<MiniPrinterParent
 
 export async function setMiniPrinterShutdownMinutes(
   minutes: number,
-  options: MiniPrinterConnectOptions = {},
+  _options: MiniPrinterConnectOptions = {},
 ): Promise<MiniPrinterParentSnapshot> {
-  const session = currentMiniPrinter() ?? (await connectMiniPrinter(options));
-  await session.setShutdownMinutes(minutes);
-  saveShutdownPreference(session, minutes, true);
+  const live = currentMiniPrinter();
+  if (!live) {
+    saveShutdownPreference(readPairedPrinter(), minutes, true);
+    return readMiniPrinterParentSnapshot();
+  }
+  await live.setShutdownMinutes(minutes);
+  saveShutdownPreference(live, minutes, true);
   try {
-    const verified = await session.readShutdownMinutes();
-    if (verified != null) saveShutdownPreference(session, verified, true);
+    const verified = await live.readShutdownMinutes();
+    if (verified != null) saveShutdownPreference(live, verified, true);
   } catch {
     // Keep the chosen minutes when the printer stays silent.
   }
@@ -652,12 +743,13 @@ export async function setMiniPrinterShutdownMinutes(
 
 export async function setMiniPrinterPaperType(
   paperType: MiniPrinterPaperType,
-  options: MiniPrinterConnectOptions = {},
+  _options: MiniPrinterConnectOptions = {},
 ): Promise<MiniPrinterParentSnapshot> {
   savePaperType(paperType);
-  const session = currentMiniPrinter() ?? (await connectMiniPrinter(options));
+  const live = currentMiniPrinter();
+  if (!live) return readMiniPrinterParentSnapshot();
   try {
-    await session.setPaperType(paperType);
+    await live.setPaperType(paperType);
   } catch {
     // Remember the parent choice even if this firmware ignores 10 FF 84.
   }
@@ -703,10 +795,12 @@ export async function connectMiniPrinter(options: MiniPrinterConnectOptions = {}
   }
 
   try {
-    const device = await bluetooth.requestDevice({
-      acceptAllDevices: true,
-      optionalServices: [...OPTIONAL_PRINTER_SERVICES],
-    });
+    const rememberedName = readPairedPrinter()?.name?.trim();
+    const device = await bluetooth.requestDevice(
+      rememberedName
+        ? { filters: [{ name: rememberedName }], optionalServices: [...OPTIONAL_PRINTER_SERVICES] }
+        : { acceptAllDevices: true, optionalServices: [...OPTIONAL_PRINTER_SERVICES] },
+    );
     const session = await openPrinterSession(device, sleep, options.onNotify, null);
     await afterPrinterReady(session, sleep);
     return session;

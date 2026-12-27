@@ -149,14 +149,17 @@ export function MiniPrinterSettings() {
 
   async function chooseShutdown(minutes: number): Promise<void> {
     if (unsupported || busy) return;
-    setState("saving");
-    setStatus("Verbinden met de printer…");
+    const live = Boolean(currentMiniPrinter());
+    if (live) {
+      setState("saving");
+      setStatus("Verbinden met de printer…");
+    }
     try {
       const snapshot = await setMiniPrinterShutdownMinutes(minutes);
       setPaired(readPairedView());
       setParent(snapshot);
       setState("success");
-      setStatus(`Uitschakeltijd: ${snapshot.shutdownMinutes ?? minutes} min.`);
+      setStatus(live ? `Uitschakeltijd: ${snapshot.shutdownMinutes ?? minutes} min.` : "Opgeslagen · wordt ingesteld bij de volgende print");
     } catch (error) {
       setPaired(readPairedView());
       setParent(readMiniPrinterParentSnapshot());
@@ -167,14 +170,23 @@ export function MiniPrinterSettings() {
 
   async function choosePaperType(paperType: MiniPrinterPaperType): Promise<void> {
     if (unsupported || busy) return;
-    setState("saving");
-    setStatus("Verbinden met de printer…");
+    const live = Boolean(currentMiniPrinter());
+    if (live) {
+      setState("saving");
+      setStatus("Verbinden met de printer…");
+    }
     try {
       const snapshot = await setMiniPrinterPaperType(paperType);
       setPaired(readPairedView());
       setParent(snapshot);
       setState("success");
-      setStatus(paperType === "labels" ? "Papiertype: stickers / labels." : "Papiertype: doorlopend.");
+      setStatus(
+        live
+          ? paperType === "labels"
+            ? "Papiertype: stickers / labels."
+            : "Papiertype: doorlopend."
+          : "Opgeslagen · wordt ingesteld bij de volgende print",
+      );
     } catch (error) {
       setPaired(readPairedView());
       setParent(readMiniPrinterParentSnapshot());

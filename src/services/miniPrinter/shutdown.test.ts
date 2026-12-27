@@ -43,6 +43,15 @@ describe("shutdown protocol", () => {
     expect(parseShutdownMinutes(new Uint8Array())).toBeNull();
     expect(parseShutdownMinutes(null)).toBeNull();
   });
+
+  it("rejects ASCII letters, stray R=82, ER, and multi-byte ASCII chunks", () => {
+    expect(parseShutdownMinutes(Uint8Array.of(0x52))).toBeNull();
+    expect(parseShutdownMinutes(new TextEncoder().encode("R"))).toBeNull();
+    expect(parseShutdownMinutes(new TextEncoder().encode("ER"))).toBeNull();
+    expect(parseShutdownMinutes(new TextEncoder().encode("OK\r\n"))).toBeNull();
+    expect(parseShutdownMinutes(new TextEncoder().encode("FICHERO CRAFTS&CO|4777"))).toBeNull();
+    expect(parseShutdownMinutes(Uint8Array.of(0x10, 0xff, 0x13, 0x52))).toBeNull();
+  });
 });
 
 describe("shutdown preference storage", () => {

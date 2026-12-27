@@ -27,6 +27,8 @@ export {
   setMiniPrinterShutdownMinutes,
   PRINTER_COMMAND_TIMEOUT_MS,
   PRINTER_POST_PRINT_SETTLE_MS,
+  PRINTER_COMMAND_SETTLE_MS,
+  PRINTER_ALL_INFO_IDLE_MS,
   type MiniPrinterParentSnapshot,
   type MiniPrinterSession,
   type PrintJobProgress,
