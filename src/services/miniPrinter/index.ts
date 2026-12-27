@@ -10,8 +10,10 @@ export {
   connectMiniPrinter,
   currentMiniPrinter,
   describePrinterError,
+  formatBluetoothDiagnostic,
   isSecureBluetoothContext,
   isWebBluetoothSupported,
+  feedTestPaper,
   printTestReceipt,
   recentPrinterMessages,
   resetMiniPrinterForTests,
@@ -20,6 +22,7 @@ export {
 } from "./client";
 export { formatPrinterPayload, describeStatusByte } from "./notify";
 export {
+  buildFeedSteps,
   buildPrintSteps,
   buildRasterCommand,
   chunkBytes,
@@ -29,4 +32,4 @@ export {
   type PrintStep,
 } from "./protocol";
 export { canvasToPrinterRaster, packMonochromeRaster, packPrinterRaster, type PackedRaster, type RasterImage } from "./raster";
-export { drawTestReceipt, formatReceiptTimestamp, renderTestReceiptCanvas, TEST_RECEIPT_ITEMS } from "./receipt";
+export { drawTestReceipt, formatReceiptTimestamp, renderTestReceiptCanvas, TEST_RECEIPT_HEIGHT, TEST_RECEIPT_ITEMS } from "./receipt";

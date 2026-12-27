@@ -1,7 +1,14 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it } from "vitest";
 import { PRINTER_WIDTH_PX } from "./constants";
-import { drawTestReceipt, formatReceiptTimestamp, TEST_RECEIPT_ITEMS, TEST_RECEIPT_SUBTITLE, TEST_RECEIPT_TITLE } from "./receipt";
+import {
+  drawTestReceipt,
+  formatReceiptTimestamp,
+  TEST_RECEIPT_HEIGHT,
+  TEST_RECEIPT_ITEMS,
+  TEST_RECEIPT_SUBTITLE,
+  TEST_RECEIPT_TITLE,
+} from "./receipt";
 
 function mockContext(): CanvasRenderingContext2D & { texts: string[] } {
   const texts: string[] = [];
@@ -39,6 +46,8 @@ describe("drawTestReceipt", () => {
     expect(ctx.texts).toContain(formatReceiptTimestamp(now));
     for (const item of TEST_RECEIPT_ITEMS) expect(ctx.texts).toContain(item);
     expect(PRINTER_WIDTH_PX).toBe(384);
+    expect(TEST_RECEIPT_HEIGHT).toBeGreaterThanOrEqual(200);
+    expect(TEST_RECEIPT_HEIGHT).toBeLessThanOrEqual(220);
   });
 
   it("uses a light dashed frame instead of a thick full-width rule", () => {

@@ -8,7 +8,7 @@ import {
   OPTIONAL_PRINTER_SERVICES,
 } from "./constants";
 import { dataViewToBytes, formatPrinterPayload } from "./notify";
-import { buildPrintSteps, chunkBytes, type PrinterProtocol } from "./protocol";
+import { buildFeedSteps, buildPrintSteps, chunkBytes, type PrinterProtocol, type PrintStep } from "./protocol";
 import { canvasToPrinterRaster, type PackedRaster } from "./raster";
 import { renderTestReceiptCanvas } from "./receipt";
 
@@ -25,6 +25,7 @@ export type MiniPrinterSession = {
   queryPrinter(): Promise<string[]>;
   printRaster(raster: PackedRaster, protocol: PrinterProtocol, onProgress?: (progress: PrintProgress) => void): Promise<void>;
   printCanvas(canvas: HTMLCanvasElement, protocol: PrinterProtocol, onProgress?: (progress: PrintProgress) => void): Promise<void>;
+  feedPaper(protocol: PrinterProtocol): Promise<void>;
 };
 
 export type MiniPrinterConnectOptions = {
@@ -36,6 +37,13 @@ export type MiniPrinterConnectOptions = {
 type Channel = {
   write: BluetoothRemoteGATTCharacteristic;
   notify: BluetoothRemoteGATTCharacteristic | null;
+};
+
+type WriteMode = "writeWithoutResponse" | "writeValueWithResponse" | "writeValue";
+
+type WriteState = {
+  forceWithResponse: boolean;
+  loggedMode: WriteMode | null;
 };
 
 let activeSession: MiniPrinterSession | null = null;
@@ -73,12 +81,27 @@ function rememberNotify(line: string, onNotify?: (line: string) => void): void {
   onNotify?.(line);
 }
 
+export function formatBluetoothDiagnostic(error: unknown): string | null {
+  if (error instanceof DOMException) {
+    return error.message ? `${error.name}: ${error.message}` : error.name;
+  }
+  return null;
+}
+
+function rememberBluetoothDiagnostic(error: unknown, onNotify?: (line: string) => void): void {
+  const diagnostic = formatBluetoothDiagnostic(error);
+  if (diagnostic) rememberNotify(diagnostic, onNotify);
+}
+
 function bluetoothErrorMessage(error: unknown): string {
   if (error instanceof DOMException) {
     if (error.name === "NotFoundError") return "Geen printer gekozen.";
     if (error.name === "SecurityError") return "Bluetooth printen heeft een veilige verbinding (https) nodig.";
     if (error.name === "NetworkError") return "De verbinding met de printer is verbroken.";
-    if (error.name === "NotSupportedError") return "Deze browser ondersteunt geen Web Bluetooth.";
+    if (error.name === "NotSupportedError") {
+      if (!isWebBluetoothSupported()) return "Deze browser ondersteunt geen Web Bluetooth.";
+      return "De printer weigerde dit Bluetooth-commando.";
+    }
     if (error.message) return error.message;
   }
   if (error instanceof Error && error.message) return error.message;
@@ -95,23 +118,73 @@ function asBufferSource(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
   return copy;
 }
 
-async function writeChunk(characteristic: BluetoothRemoteGATTCharacteristic, chunk: Uint8Array): Promise<void> {
-  const payload = asBufferSource(chunk);
-  if (characteristic.properties.writeWithoutResponse && typeof characteristic.writeValueWithoutResponse === "function") {
-    await characteristic.writeValueWithoutResponse(payload);
-    return;
-  }
+function isNotSupportedError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "NotSupportedError";
+}
+
+function canWriteWithoutResponse(characteristic: BluetoothRemoteGATTCharacteristic): boolean {
+  return characteristic.properties.writeWithoutResponse && typeof characteristic.writeValueWithoutResponse === "function";
+}
+
+async function writeWithResponse(
+  characteristic: BluetoothRemoteGATTCharacteristic,
+  payload: Uint8Array<ArrayBuffer>,
+): Promise<WriteMode> {
   if (typeof characteristic.writeValueWithResponse === "function") {
     await characteristic.writeValueWithResponse(payload);
-    return;
+    return "writeValueWithResponse";
   }
   await characteristic.writeValue(payload);
+  return "writeValue";
+}
+
+function logWriteMode(state: WriteState, mode: WriteMode, onNotify?: (line: string) => void): void {
+  if (state.loggedMode === mode) return;
+  state.loggedMode = mode;
+  rememberNotify(`Schrijfmodus: ${mode}`, onNotify);
+}
+
+async function writeChunk(
+  characteristic: BluetoothRemoteGATTCharacteristic,
+  chunk: Uint8Array,
+  state: WriteState,
+  onNotify?: (line: string) => void,
+): Promise<void> {
+  const payload = asBufferSource(chunk);
+
+  if (!state.forceWithResponse && canWriteWithoutResponse(characteristic)) {
+    try {
+      await characteristic.writeValueWithoutResponse(payload);
+      logWriteMode(state, "writeWithoutResponse", onNotify);
+      return;
+    } catch (error) {
+      if (!isNotSupportedError(error)) {
+        rememberBluetoothDiagnostic(error, onNotify);
+        throw error;
+      }
+      state.forceWithResponse = true;
+      rememberNotify(
+        `writeWithoutResponse faalde (${formatBluetoothDiagnostic(error)}); val terug op writeValueWithResponse.`,
+        onNotify,
+      );
+    }
+  }
+
+  try {
+    const mode = await writeWithResponse(characteristic, payload);
+    logWriteMode(state, mode, onNotify);
+  } catch (error) {
+    rememberBluetoothDiagnostic(error, onNotify);
+    throw error;
+  }
 }
 
 async function writeBytes(
   characteristic: BluetoothRemoteGATTCharacteristic,
   data: Uint8Array,
   sleep: (ms: number) => Promise<void>,
+  state: WriteState,
+  onNotify?: (line: string) => void,
   onProgress?: (progress: PrintProgress) => void,
   progressOffset = 0,
   progressTotal?: number,
@@ -121,11 +194,28 @@ async function writeBytes(
   for (let index = 0; index < chunks.length; index += 1) {
     const chunk = chunks[index];
     if (!chunk) continue;
-    await writeChunk(characteristic, chunk);
+    await writeChunk(characteristic, chunk, state, onNotify);
     onProgress?.({ sent: progressOffset + index + 1, total });
     if (index < chunks.length - 1) await sleep(BLE_CHUNK_DELAY_MS);
   }
   return chunks.length;
+}
+
+async function writeSteps(
+  characteristic: BluetoothRemoteGATTCharacteristic,
+  steps: readonly PrintStep[],
+  sleep: (ms: number) => Promise<void>,
+  state: WriteState,
+  onNotify?: (line: string) => void,
+  onProgress?: (progress: PrintProgress) => void,
+): Promise<void> {
+  const total = steps.reduce((sum, item) => sum + chunkBytes(item.bytes, BLE_CHUNK_SIZE).length, 0);
+  let sent = 0;
+  for (const item of steps) {
+    rememberNotify(item.label, onNotify);
+    sent += await writeBytes(characteristic, item.bytes, sleep, state, onNotify, onProgress, sent, total);
+    await sleep(BLE_STEP_DELAY_MS);
+  }
 }
 
 async function findKnownChannel(server: BluetoothRemoteGATTServer): Promise<Channel | null> {
@@ -187,6 +277,7 @@ function createSession(
   sleep: (ms: number) => Promise<void>,
   onNotify?: (line: string) => void,
 ): MiniPrinterSession {
+  const writeState: WriteState = { forceWithResponse: false, loggedMode: null };
   const session: MiniPrinterSession = {
     id: device.id,
     name: device.name?.trim() || "Mini-printer",
@@ -199,25 +290,22 @@ function createSession(
     },
     async queryPrinter() {
       notifyLog.length = 0;
-      await writeBytes(write, CMD_QUERY_ALL_INFO, sleep);
+      await writeBytes(write, CMD_QUERY_ALL_INFO, sleep, writeState, onNotify);
       await sleep(220);
-      await writeBytes(write, CMD_QUERY_STATUS, sleep);
+      await writeBytes(write, CMD_QUERY_STATUS, sleep, writeState, onNotify);
       await sleep(220);
       return recentPrinterMessages();
     },
     async printRaster(raster, protocol, onProgress) {
-      const steps = buildPrintSteps(raster.bytes, raster.height, protocol);
-      const total = steps.reduce((sum, item) => sum + chunkBytes(item.bytes, BLE_CHUNK_SIZE).length, 0);
-      let sent = 0;
-      for (const item of steps) {
-        rememberNotify(item.label, onNotify);
-        sent += await writeBytes(write, item.bytes, sleep, onProgress, sent, total);
-        await sleep(BLE_STEP_DELAY_MS);
-      }
+      await writeSteps(write, buildPrintSteps(raster.bytes, raster.height, protocol), sleep, writeState, onNotify, onProgress);
       await sleep(280);
     },
     async printCanvas(canvas, protocol, onProgress) {
       await session.printRaster(canvasToPrinterRaster(canvas), protocol, onProgress);
+    },
+    async feedPaper(protocol) {
+      await writeSteps(write, buildFeedSteps(protocol), sleep, writeState, onNotify);
+      await sleep(280);
     },
   };
 
@@ -238,24 +326,29 @@ export async function connectMiniPrinter(options: MiniPrinterConnectOptions = {}
   if (existing) return existing;
 
   const sleep = options.sleep ?? defaultSleep;
-  const device = await bluetooth.requestDevice({
-    acceptAllDevices: true,
-    optionalServices: [...OPTIONAL_PRINTER_SERVICES],
-  });
-  if (!device.gatt) throw new Error("Deze printer heeft geen Bluetooth-verbinding.");
+  try {
+    const device = await bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: [...OPTIONAL_PRINTER_SERVICES],
+    });
+    if (!device.gatt) throw new Error("Deze printer heeft geen Bluetooth-verbinding.");
 
-  const server = await device.gatt.connect();
-  const channel = (await findKnownChannel(server)) ?? (await findFallbackChannel(server));
-  if (!channel) {
-    device.gatt.disconnect();
-    throw new Error("Geen schrijfkanaal gevonden op deze printer.");
+    const server = await device.gatt.connect();
+    const channel = (await findKnownChannel(server)) ?? (await findFallbackChannel(server));
+    if (!channel) {
+      device.gatt.disconnect();
+      throw new Error("Geen schrijfkanaal gevonden op deze printer.");
+    }
+
+    notifyLog.length = 0;
+    await subscribeNotify(channel.notify, options.onNotify);
+    const session = createSession(device, channel.write, sleep, options.onNotify);
+    activeSession = session;
+    return session;
+  } catch (error) {
+    rememberBluetoothDiagnostic(error, options.onNotify);
+    throw error;
   }
-
-  notifyLog.length = 0;
-  await subscribeNotify(channel.notify, options.onNotify);
-  const session = createSession(device, channel.write, sleep, options.onNotify);
-  activeSession = session;
-  return session;
 }
 
 export async function printTestReceipt(
@@ -266,6 +359,10 @@ export async function printTestReceipt(
 ): Promise<void> {
   const canvas = await renderTestReceiptCanvas(now);
   await session.printCanvas(canvas, protocol, onProgress);
+}
+
+export async function feedTestPaper(session: MiniPrinterSession, protocol: PrinterProtocol): Promise<void> {
+  await session.feedPaper(protocol);
 }
 
 /** Test helper: drop the in-memory session between unit tests. */
