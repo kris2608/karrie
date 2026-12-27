@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  clearMiniPrinterPairing,
   hasConnectedMiniPrinter,
   markMiniPrinterPaired,
   MINI_PRINTER_DEVICE_STORAGE_KEY,
@@ -23,5 +24,12 @@ describe("mini printer pairing", () => {
     markMiniPrinterPaired({ id: "printer-1", name: "FICHERO CRAFTS&CO|4777" });
     expect(hasConnectedMiniPrinter()).toBe(true);
     expect(readPairedPrinter()).toEqual({ id: "printer-1", name: "FICHERO CRAFTS&CO|4777" });
+  });
+
+  it("clears the paired flag and remembered printer", () => {
+    markMiniPrinterPaired({ id: "printer-1", name: "FICHERO CRAFTS&CO|4777" });
+    clearMiniPrinterPairing();
+    expect(hasConnectedMiniPrinter()).toBe(false);
+    expect(readPairedPrinter()).toBeNull();
   });
 });

@@ -16,6 +16,7 @@ export {
   isWebBluetoothSupported,
   PRINTER_RECONNECT_TIMEOUT_MS,
   feedTestPaper,
+  forgetMiniPrinter,
   printShoppingList,
   printTestReceipt,
   recentPrinterMessages,
@@ -37,6 +38,7 @@ export {
 } from "./protocol";
 export { readSavedPrinterProtocol, savePrinterProtocol, PRINTER_PROTOCOL_STORAGE_KEY } from "./protocolPreference";
 export {
+  clearMiniPrinterPairing,
   hasConnectedMiniPrinter,
   markMiniPrinterPaired,
   readPairedPrinter,

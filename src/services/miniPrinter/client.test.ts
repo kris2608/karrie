@@ -2,7 +2,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   connectMiniPrinter,
+  currentMiniPrinter,
   describePrinterError,
+  forgetMiniPrinter,
   printShoppingList,
   printTestReceipt,
   recentPrinterMessages,
@@ -278,6 +280,18 @@ describe("connectMiniPrinter", () => {
     await connectMiniPrinter({ bluetooth, sleep: async () => undefined });
     expect(hasConnectedMiniPrinter()).toBe(true);
     expect(readPairedPrinter()).toEqual({ id: "printer-1", name: "FICHERO CRAFTS&CO|4777" });
+  });
+
+  it("forgets the saved printer and drops the open GATT session", async () => {
+    const written: Written = [];
+    const { bluetooth, device } = mockPrinter(written);
+    const session = await connectMiniPrinter({ bluetooth, sleep: async () => undefined });
+    expect(session.connected).toBe(true);
+    forgetMiniPrinter();
+    expect(hasConnectedMiniPrinter()).toBe(false);
+    expect(readPairedPrinter()).toBeNull();
+    expect(device.gatt?.connected).toBe(false);
+    expect(currentMiniPrinter()).toBeNull();
   });
 
   it("reuses the in-memory BluetoothDevice without showing the chooser", async () => {

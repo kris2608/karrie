@@ -11,7 +11,7 @@ import { dataViewToBytes, formatPrinterPayload } from "./notify";
 import { buildFeedSteps, buildPrintSteps, chunkBytes, type PrinterProtocol, type PrintStep } from "./protocol";
 import { canvasToPrinterRaster, type PackedRaster } from "./raster";
 import { renderTestReceiptCanvas } from "./receipt";
-import { markMiniPrinterPaired, readPairedPrinter } from "./printerPairing";
+import { clearMiniPrinterPairing, markMiniPrinterPaired, readPairedPrinter } from "./printerPairing";
 import { readSavedPrinterProtocol } from "./protocolPreference";
 import {
   renderShoppingListReceiptCanvas,
@@ -528,10 +528,31 @@ export async function printShoppingList(
   });
 }
 
-/** Test helper: drop the in-memory session between unit tests. */
-export function resetMiniPrinterForTests(): void {
-  activeSession?.disconnect();
+function dropPrinterLink(): void {
+  const session = activeSession;
+  const device = lastDevice;
+  try {
+    session?.disconnect();
+  } catch {
+    // A sleeping printer can throw while dropping GATT.
+  }
+  try {
+    if (device?.gatt?.connected) device.gatt.disconnect();
+  } catch {
+    // Same half-open GATT case as reconnect.
+  }
   activeSession = null;
   lastDevice = null;
   notifyLog.length = 0;
+}
+
+/** Disconnect GATT if it is open and forget the saved printer so lists hide the print icon. */
+export function forgetMiniPrinter(): void {
+  dropPrinterLink();
+  clearMiniPrinterPairing();
+}
+
+/** Test helper: drop the in-memory session between unit tests. */
+export function resetMiniPrinterForTests(): void {
+  dropPrinterLink();
 }

@@ -32,7 +32,7 @@ import { ItemArt } from "../../components/ItemArt";
 import { listName } from "../../state/reducer";
 import { AboutKarrie } from "./AboutKarrie";
 import { HowKarrieWorks } from "./HowKarrieWorks";
-import { MiniPrinterTest } from "./MiniPrinterTest";
+import { MiniPrinterSettings } from "./MiniPrinterSettings";
 import { PrivacyInfo } from "./PrivacyInfo";
 import { StickerBook } from "./StickerBook";
 
@@ -411,7 +411,7 @@ export function HomeScreen() {
               </span>
               <RetailerPicker value={settings.retailer} onChange={(retailer) => dispatch({ type: "set-default-retailer", retailer })} />
             </div>
-            <MiniPrinterTest />
+            <MiniPrinterSettings />
             <nav className="settings-links" aria-label="Meer over Karrie">
               {(["howto", "about"] as const).map((target) => (
                 <button
