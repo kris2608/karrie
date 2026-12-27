@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { categoryLabel } from "../../domain/categories";
 import { productHeading } from "../../domain/productHeading";
-import type { AdventureItem } from "../../domain/types";
+import type { Adventure, AdventureItem } from "../../domain/types";
 import { ItemArt } from "../../components/ItemArt";
 import { TopBar } from "../../components/TopBar";
 import { PressButton } from "../../components/ui/PressButton";
@@ -32,11 +32,21 @@ import { roundWarmupPhrases } from "../shop/useShopVoice";
 import { ShareListSheet } from "../share/ShareListSheet";
 import { VoiceOptInSheet } from "../shop/VoiceOptInSheet";
 import { ItemSheet } from "./ItemSheet";
-import { PrintListControl } from "./PrintListControl";
+import { PrintListButton, PrintListStatus, usePrintListJob } from "./PrintListControl";
 import { SaveListSheet } from "./SaveListSheet";
 import { useHealthierPreflight } from "./useHealthierPreflight";
 
 const NO_ITEMS: AdventureItem[] = [];
+const EMPTY_PRINT_ADVENTURE: Adventure = {
+  id: "",
+  name: "",
+  phase: "draft",
+  createdAt: 0,
+  updatedAt: 0,
+  categoryOrder: [],
+  history: [],
+  items: [],
+};
 
 export function ReviewScreen() {
   const { adventure, saved, settings, dispatch } = useAdventure();
@@ -74,6 +84,11 @@ export function ReviewScreen() {
     openedWith.current = true;
     offers.sync(offerQueries(items, retailer));
   }, [items, retailer]);
+
+  const printJob = usePrintListJob(
+    adventure ?? EMPTY_PRINT_ADVENTURE,
+    new Map([...views.entries()].map(([id, view]) => [id, Boolean(view.answer.offer)])),
+  );
 
   if (!adventure || adventure.phase === "done") return <Missing />;
 
@@ -169,19 +184,25 @@ export function ReviewScreen() {
   return (
     <main className="screen screen-review">
       <TopBar
-        className="topbar-review"
+        className={printJob.visible ? "topbar-review has-print-action" : "topbar-review"}
         title={title}
         to="/"
         action={
-          hasOpen ? (
-            <button type="button" className="round-button review-header-icon" data-testid="share-list-review" aria-label="Delen" onClick={() => setSharing(true)}>
-              <ShareIcon />
-            </button>
+          printJob.visible || hasOpen ? (
+            <div className="review-header-actions">
+              <PrintListButton job={printJob} />
+              {hasOpen ? (
+                <button type="button" className="round-button review-header-icon" data-testid="share-list-review" aria-label="Delen" onClick={() => setSharing(true)}>
+                  <ShareIcon />
+                </button>
+              ) : null}
+            </div>
           ) : (
             <span className="review-header-spacer" aria-hidden="true" />
           )
         }
       />
+      <PrintListStatus job={printJob} />
       {adventure.store && (
         <p className="list-name" data-testid="list-store">
           {adventure.store}
@@ -231,12 +252,6 @@ export function ReviewScreen() {
         <button type="button" className="text-button clear-list" data-testid="clear-list" onClick={clearList}>
           Lijstje leegmaken
         </button>
-      )}
-      {adventure.items.length > 0 && (
-        <PrintListControl
-          adventure={adventure}
-          offers={new Map([...views.entries()].map(([id, view]) => [id, Boolean(view.answer.offer)]))}
-        />
       )}
       <div className={canManage ? "dock dock-fixed dock-review dock-review-pair" : "dock dock-fixed dock-review"}>
         {canManage && (

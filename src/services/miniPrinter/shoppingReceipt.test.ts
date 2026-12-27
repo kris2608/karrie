@@ -9,6 +9,9 @@ import {
   shoppingListPrintTitle,
   shoppingReceiptItemsFromAdventure,
   wrapReceiptName,
+  RECEIPT_CHECKBOX_SIZE,
+  RECEIPT_ICON_SIZE,
+  RECEIPT_LOGO_HEIGHT,
   SHOPPING_RECEIPT_DEFAULT_LIST,
   SHOPPING_RECEIPT_FOOTER,
   SHOPPING_RECEIPT_LOGO_SRC,
@@ -87,7 +90,13 @@ const sample: ShoppingReceiptInput = {
 };
 
 describe("shopping receipt layout", () => {
-  it("uses the 58 mm printhead width and wraps long names to two lines", () => {
+  it("uses toddler-sized 96 px icons, 36 px checkboxes, and an 80 px logo", () => {
+    expect(RECEIPT_ICON_SIZE).toBe(96);
+    expect(RECEIPT_CHECKBOX_SIZE).toBe(36);
+    expect(RECEIPT_LOGO_HEIGHT).toBe(80);
+  });
+
+  it("uses the 58 mm printhead width and wraps long names to at most three lines", () => {
     const layout = layoutShoppingReceipt(sample, {
       measure: (text) => text.length * 12,
       icons: [true, false, false],
@@ -95,12 +104,19 @@ describe("shopping receipt layout", () => {
     expect(layout.width).toBe(PRINTER_WIDTH_PX);
     expect(layout.rows).toHaveLength(3);
     expect(layout.rows[0]?.icon).toBe(true);
+    expect(layout.rows[0]?.height).toBeGreaterThanOrEqual(RECEIPT_ICON_SIZE);
     expect(layout.rows[1]?.icon).toBe(false);
     expect(layout.rows[1]?.lines.length).toBeGreaterThan(1);
-    expect(layout.rows[1]?.lines.length).toBeLessThanOrEqual(2);
+    expect(layout.rows[1]?.lines.length).toBeLessThanOrEqual(3);
     expect(layout.height).toBeGreaterThan(layout.footerTop);
     expect(layout.rows[0]?.top).toBeLessThanOrEqual(80);
-    expect(layout.height).toBeLessThan(360);
+    expect(layout.height).toBeLessThan(520);
+  });
+
+  it("gives the product name about 200–210 px beside a 96 px icon", () => {
+    const layout = layoutShoppingReceipt(sample, { icons: [true, false, false] });
+    expect(layout.rows[0]!.nameWidth).toBeGreaterThanOrEqual(200);
+    expect(layout.rows[0]!.nameWidth).toBeLessThanOrEqual(210);
   });
 
   it("leaves extra header room when the Karrie logo is present", () => {
@@ -116,10 +132,10 @@ describe("shopping receipt layout", () => {
     expect(withoutIcon.rows[0]!.nameWidth).toBeGreaterThan(withIcon.rows[0]!.nameWidth);
   });
 
-  it("wraps with an ellipsis when two lines are not enough", () => {
-    const lines = wrapReceiptName("Superlange productnaam die echt niet past", 80, (text) => text.length * 10);
-    expect(lines).toHaveLength(2);
-    expect(lines[1]?.endsWith("…")).toBe(true);
+  it("wraps with an ellipsis when three lines are not enough", () => {
+    const lines = wrapReceiptName("Superlange productnaam die echt niet past in drie regels", 80, (text) => text.length * 10);
+    expect(lines).toHaveLength(3);
+    expect(lines[2]?.endsWith("…")).toBe(true);
   });
 });
 
@@ -164,7 +180,7 @@ describe("drawShoppingListReceipt", () => {
     const ctx = mockContext();
     const layout = drawShoppingListReceipt(ctx, sample, [null, null, null], sampleLogo());
     expect(ctx.texts).toContain(SHOPPING_RECEIPT_TITLE);
-    expect(layout.rows[0]!.top).toBeGreaterThan(80);
+    expect(layout.rows[0]!.top).toBeGreaterThan(80 + RECEIPT_LOGO_HEIGHT);
     expect(SHOPPING_RECEIPT_LOGO_SRC).toBe("/favicon.svg");
   });
 });
@@ -261,7 +277,10 @@ describe("renderShoppingListReceiptCanvas", () => {
   it("falls back to the KARRIE text header when the logo cannot be loaded", async () => {
     installCanvasMock();
     const canvas = await renderShoppingListReceiptCanvas(sample, async () => null, async () => null);
-    const fallback = layoutShoppingReceipt(sample, { icons: [false, false, false] });
+    const fallback = layoutShoppingReceipt(sample, {
+      icons: [false, false, false],
+      measure: (text) => text.length * 12,
+    });
     expect(canvas.width).toBe(PRINTER_WIDTH_PX);
     expect(canvas.height).toBe(fallback.height);
   });

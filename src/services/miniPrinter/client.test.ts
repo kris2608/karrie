@@ -9,6 +9,13 @@ import {
   resetMiniPrinterForTests,
 } from "./client";
 import { BLE_CHUNK_DELAY_MS, BLE_CHUNK_SIZE, BLE_STEP_DELAY_MS, CHAR_FF01_NOTIFY, CHAR_FF02_WRITE, SERVICE_FF00 } from "./constants";
+import {
+  hasConnectedMiniPrinter,
+  MINI_PRINTER_DEVICE_STORAGE_KEY,
+  MINI_PRINTER_PAIRED_STORAGE_KEY,
+  markMiniPrinterPaired,
+  readPairedPrinter,
+} from "./printerPairing";
 
 type Written = Uint8Array[];
 
@@ -114,15 +121,16 @@ function mockPrinter(
   } as unknown as BluetoothDevice;
   gatt.device = device;
   const bluetooth = {
-    async requestDevice() {
-      return device;
-    },
+    requestDevice: vi.fn(async () => device),
+    getDevices: vi.fn(async () => [] as BluetoothDevice[]),
   } as unknown as Bluetooth;
   return { bluetooth, device, write, notify };
 }
 
 afterEach(() => {
   resetMiniPrinterForTests();
+  localStorage.removeItem(MINI_PRINTER_PAIRED_STORAGE_KEY);
+  localStorage.removeItem(MINI_PRINTER_DEVICE_STORAGE_KEY);
   vi.unstubAllGlobals();
 });
 
@@ -262,6 +270,53 @@ describe("connectMiniPrinter", () => {
     expect(written.some((chunk) => chunk[0] === 0x1d && chunk[1] === 0x76)).toBe(false);
     expect(written.some((chunk) => chunk[0] === 0x10 && chunk[1] === 0xff && chunk[2] === 0x10)).toBe(false);
     expect(recentPrinterMessages()).toEqual(expect.arrayContaining(["Stap: enable", "Stap: wake", "Stap: feed", "Stap: stop"]));
+  });
+
+  it("remembers a successful pairing for later shopping-list prints", async () => {
+    const written: Written = [];
+    const { bluetooth } = mockPrinter(written);
+    await connectMiniPrinter({ bluetooth, sleep: async () => undefined });
+    expect(hasConnectedMiniPrinter()).toBe(true);
+    expect(readPairedPrinter()).toEqual({ id: "printer-1", name: "FICHERO CRAFTS&CO|4777" });
+  });
+
+  it("reuses the in-memory BluetoothDevice without showing the chooser", async () => {
+    const written: Written = [];
+    const { bluetooth, device } = mockPrinter(written);
+    const first = await connectMiniPrinter({ bluetooth, sleep: async () => undefined });
+    first.disconnect();
+    expect(device.gatt?.connected).toBe(false);
+    const second = await connectMiniPrinter({ bluetooth, sleep: async () => undefined, reconnectTimeoutMs: 50 });
+    expect(second.connected).toBe(true);
+    expect(bluetooth.requestDevice).toHaveBeenCalledTimes(1);
+  });
+
+  it("reconnects through getDevices() by saved id without the chooser", async () => {
+    const written: Written = [];
+    const { bluetooth, device } = mockPrinter(written);
+    markMiniPrinterPaired({ id: "printer-1", name: "FICHERO CRAFTS&CO|4777" });
+    bluetooth.getDevices = vi.fn(async () => [device]);
+    const session = await connectMiniPrinter({ bluetooth, sleep: async () => undefined, reconnectTimeoutMs: 50 });
+    expect(session.name).toBe("FICHERO CRAFTS&CO|4777");
+    expect(bluetooth.getDevices).toHaveBeenCalledTimes(1);
+    expect(bluetooth.requestDevice).not.toHaveBeenCalled();
+  });
+
+  it("falls back to requestDevice() when remembered reconnect fails", async () => {
+    const written: Written = [];
+    const { bluetooth, device } = mockPrinter(written);
+    markMiniPrinterPaired({ id: "printer-1", name: "FICHERO CRAFTS&CO|4777" });
+    bluetooth.getDevices = vi.fn(async () => [device]);
+    device.gatt!.connect = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Printer slaapt"))
+      .mockImplementation(async () => {
+        device.gatt!.connected = true;
+        return device.gatt!;
+      });
+    const session = await connectMiniPrinter({ bluetooth, sleep: async () => undefined, reconnectTimeoutMs: 50 });
+    expect(session.connected).toBe(true);
+    expect(bluetooth.requestDevice).toHaveBeenCalledTimes(1);
   });
 
   it("logs the exact Chrome diagnostic when GATT connect throws", async () => {

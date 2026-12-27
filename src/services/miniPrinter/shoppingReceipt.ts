@@ -10,11 +10,11 @@ import { ditherRgbaRegion, thresholdRgba } from "./dither";
 export const SHOPPING_RECEIPT_TITLE = "KARRIE";
 export const SHOPPING_RECEIPT_FOOTER = "Veel speurplezier!";
 export const SHOPPING_RECEIPT_DEFAULT_LIST = "Boodschappenlijstje";
-/** Existing Karrie mascot, rasterized small for the thermal header. */
+/** Existing Karrie mascot, rasterized for the thermal header. */
 export const SHOPPING_RECEIPT_LOGO_SRC = "/favicon.svg";
-export const RECEIPT_ICON_SIZE = 48;
-export const RECEIPT_LOGO_HEIGHT = 48;
-export const RECEIPT_CHECKBOX_SIZE = 28;
+export const RECEIPT_ICON_SIZE = 96;
+export const RECEIPT_LOGO_HEIGHT = 80;
+export const RECEIPT_CHECKBOX_SIZE = 36;
 export const RECEIPT_ICON_TIMEOUT_MS = 800;
 
 const PAD_X = 16;
@@ -24,12 +24,18 @@ const HEADER_LIST_Y = 42;
 const HEADER_META_Y = 62;
 const HEADER_RULE_Y = 74;
 const LOGO_TOP = 4;
-const LOGO_HEADER_SHIFT = 54;
+const LOGO_HEADER_SHIFT = RECEIPT_LOGO_HEIGHT + LOGO_TOP + 2;
 const ROW_GAP = 10;
 const ROW_PAD = 8;
 const FOOTER_HEIGHT = 40;
 const FOOTER_TEXT_Y = 18;
-const NAME_SIZE = 23;
+const NAME_SIZE = 24;
+const NAME_LINE = 28;
+const META_BLOCK = 20;
+const ICON_GAP = 8;
+const CHECKBOX_GAP = 8;
+const NO_ICON_TEXT_GAP = 10;
+const NAME_MAX_LINES = 3;
 const FONT = "Nunito, 'Trebuchet MS', sans-serif";
 
 export type ShoppingReceiptItem = {
@@ -120,7 +126,7 @@ export function shoppingReceiptItemsFromAdventure(
   }));
 }
 
-export function wrapReceiptName(name: string, maxWidth: number, measure: (text: string) => number, maxLines = 2): string[] {
+export function wrapReceiptName(name: string, maxWidth: number, measure: (text: string) => number, maxLines = NAME_MAX_LINES): string[] {
   const words = name.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
   if (words.length === 0) return [""];
   const lines: string[] = [];
@@ -177,11 +183,13 @@ export function layoutShoppingReceipt(
   let top = headerMetrics(Boolean(options.logo)).bottom;
   input.items.forEach((item, index) => {
     const icon = options.icons?.[index] ?? Boolean(item.iconUrl);
-    const nameX = icon ? PAD_X + RECEIPT_CHECKBOX_SIZE + 8 + RECEIPT_ICON_SIZE + 8 : PAD_X + RECEIPT_CHECKBOX_SIZE + 10;
+    const nameX = icon
+      ? PAD_X + RECEIPT_CHECKBOX_SIZE + CHECKBOX_GAP + RECEIPT_ICON_SIZE + ICON_GAP
+      : PAD_X + RECEIPT_CHECKBOX_SIZE + NO_ICON_TEXT_GAP;
     const nameWidth = PRINTER_WIDTH_PX - PAD_X - nameX;
     const lines = wrapReceiptName(item.name, nameWidth, measure);
-    const textHeight = lines.length * 26 + (item.quantity > 1 || item.offer ? 18 : 0);
-    const height = Math.max(RECEIPT_ICON_SIZE, RECEIPT_CHECKBOX_SIZE, textHeight) + ROW_PAD;
+    const textHeight = lines.length * NAME_LINE + (item.quantity > 1 || item.offer ? META_BLOCK : 0);
+    const height = Math.max(icon ? RECEIPT_ICON_SIZE : 0, RECEIPT_CHECKBOX_SIZE, textHeight) + ROW_PAD;
     rows.push({ item, top, height, icon, nameX, nameWidth, lines });
     top += height + ROW_GAP;
   });
@@ -209,16 +217,16 @@ function drawDashedRule(ctx: CanvasRenderingContext2D, x1: number, x2: number, y
 function drawCheckbox(ctx: CanvasRenderingContext2D, x: number, y: number, checked: boolean): void {
   ctx.save();
   ctx.strokeStyle = "#000000";
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 3;
   ctx.strokeRect(x, y, RECEIPT_CHECKBOX_SIZE, RECEIPT_CHECKBOX_SIZE);
   if (checked) {
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 3;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.beginPath();
-    ctx.moveTo(x + 6, y + 15);
-    ctx.lineTo(x + 12, y + 21);
-    ctx.lineTo(x + 22, y + 8);
+    ctx.moveTo(x + 8, y + 19);
+    ctx.lineTo(x + 15, y + 27);
+    ctx.lineTo(x + 28, y + 10);
     ctx.stroke();
   }
   ctx.restore();
@@ -371,21 +379,23 @@ export function drawShoppingListReceipt(
     const icon = icons[index];
     if (row.icon && icon) {
       const iconY = row.top + Math.max(0, (row.height - RECEIPT_ICON_SIZE) / 2);
-      const painted = paintIcon(ctx, icon, PAD_X + RECEIPT_CHECKBOX_SIZE + 8, iconY);
-      if (!painted) textX = PAD_X + RECEIPT_CHECKBOX_SIZE + 10;
+      const painted = paintIcon(ctx, icon, PAD_X + RECEIPT_CHECKBOX_SIZE + CHECKBOX_GAP, iconY);
+      if (!painted) textX = PAD_X + RECEIPT_CHECKBOX_SIZE + NO_ICON_TEXT_GAP;
     }
 
     ctx.fillStyle = "#000000";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     ctx.font = `800 ${NAME_SIZE}px ${FONT}`;
-    const textTop = row.top + 4;
+    const hasMeta = row.item.quantity > 1 || Boolean(row.item.offer);
+    const textBlock = row.lines.length * NAME_LINE + (hasMeta ? META_BLOCK : 0);
+    const textTop = row.top + Math.max(0, (row.height - textBlock) / 2);
     row.lines.forEach((line, lineIndex) => {
-      ctx.fillText(line, textX, textTop + lineIndex * 26);
+      ctx.fillText(line, textX, textTop + lineIndex * NAME_LINE);
     });
 
     let metaX = textX;
-    const metaY = textTop + row.lines.length * 26 + 1;
+    const metaY = textTop + row.lines.length * NAME_LINE + 1;
     if (row.item.quantity > 1) {
       ctx.font = `800 14px ${FONT}`;
       const qty = `${row.item.quantity}×`;
@@ -416,7 +426,7 @@ export function drawShoppingListReceipt(
       const icon = icons[index];
       if (!row.icon || !icon) return;
       const iconY = Math.round(row.top + Math.max(0, (row.height - RECEIPT_ICON_SIZE) / 2));
-      const iconX = PAD_X + RECEIPT_CHECKBOX_SIZE + 8;
+      const iconX = PAD_X + RECEIPT_CHECKBOX_SIZE + CHECKBOX_GAP;
       paintIcon(ctx, icon, iconX, iconY);
     });
     if (logo && logoPainted) paintReceiptLogo(ctx, logo, layout.width);
@@ -427,7 +437,7 @@ export function drawShoppingListReceipt(
   return layout;
 }
 
-const RECEIPT_LOGO_RASTER_PX = 192;
+const RECEIPT_LOGO_RASTER_PX = 240;
 
 /** Rasterize the Karrie mascot onto a square white tile so SVG viewBox size cannot squash it. */
 export async function loadReceiptLogo(timeoutMs = RECEIPT_ICON_TIMEOUT_MS): Promise<LoadedReceiptIcon | null> {

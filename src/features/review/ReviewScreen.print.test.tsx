@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { Adventure } from "../../domain/types";
+import { MINI_PRINTER_PAIRED_STORAGE_KEY, markMiniPrinterPaired } from "../../services/miniPrinter";
 import { ReviewScreen } from "./ReviewScreen";
 
 const dispatch = vi.fn();
@@ -127,29 +128,45 @@ afterEach(() => {
   isMiniPrinterSupported.mockReset();
   isMiniPrinterSupported.mockReturnValue(true);
   adventure = draftAdventure;
+  localStorage.removeItem(MINI_PRINTER_PAIRED_STORAGE_KEY);
 });
 
 describe("ReviewScreen print list", () => {
-  it("shows Print lijstje when Web Bluetooth is supported and the list has items", () => {
+  it("hides the header printer icon until a mini printer has been paired", () => {
     renderReview();
-    expect(screen.getByTestId("print-list-button").textContent).toContain("Print lijstje");
-    expect(screen.getByTestId("start").textContent).toBe("Start speurtocht →");
-    expect(screen.getByTestId("print-list-button").compareDocumentPosition(screen.getByTestId("start")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId("print-list-button")).toBeNull();
+    expect(screen.queryByText("Print lijstje")).toBeNull();
+    expect(screen.getByTestId("share-list-review")).toBeTruthy();
   });
 
-  it("hides Print lijstje when the browser cannot print", () => {
+  it("shows a round printer icon next to Share after pairing when the list has items", () => {
+    markMiniPrinterPaired({ id: "printer-1", name: "FICHERO CRAFTS&CO|4777" });
+    renderReview();
+    const print = screen.getByTestId("print-list-button");
+    const share = screen.getByTestId("share-list-review");
+    expect(print.getAttribute("aria-label")).toBe("Print lijstje");
+    expect(print.className).toContain("review-header-icon");
+    expect(print.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText("Print lijstje")).toBeNull();
+    expect(screen.getByTestId("start").textContent).toBe("Start speurtocht →");
+  });
+
+  it("hides the printer icon when the browser cannot print", () => {
+    markMiniPrinterPaired();
     isMiniPrinterSupported.mockReturnValue(false);
     renderReview();
     expect(screen.queryByTestId("print-list-button")).toBeNull();
   });
 
-  it("hides Print lijstje when the list is empty", () => {
+  it("hides the printer icon when the list is empty", () => {
+    markMiniPrinterPaired();
     adventure = { ...draftAdventure, items: [] };
     renderReview();
     expect(screen.queryByTestId("print-list-button")).toBeNull();
   });
 
-  it("prints with live progress and a friendly confirmation", async () => {
+  it("prints from the header icon with live progress and a friendly confirmation", async () => {
+    markMiniPrinterPaired();
     printShoppingList.mockImplementation(async (_adventure, options?: { onProgress?: (progress: { stage: string; percent: number }) => void }) => {
       options?.onProgress?.({ stage: "connecting", percent: 0 });
       options?.onProgress?.({ stage: "printing", percent: 42 });
@@ -162,16 +179,37 @@ describe("ReviewScreen print list", () => {
     expect(screen.getByTestId("print-list-button")).toHaveProperty("disabled", false);
   });
 
+  it("disables the printer icon while a job is running", async () => {
+    markMiniPrinterPaired();
+    let finish: (() => void) | undefined;
+    printShoppingList.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    renderReview();
+    fireEvent.click(screen.getByTestId("print-list-button"));
+    await waitFor(() => expect(screen.getByTestId("print-list-button")).toHaveProperty("disabled", true));
+    expect(screen.getByTestId("print-list-status").textContent).toBe("Verbinden…");
+    fireEvent.click(screen.getByTestId("print-list-button"));
+    expect(printShoppingList).toHaveBeenCalledTimes(1);
+    finish?.();
+    await waitFor(() => expect(screen.getByTestId("print-list-status").textContent).toBe("Lijstje geprint!"));
+  });
+
   it("quietly resets when the Bluetooth chooser is cancelled", async () => {
+    markMiniPrinterPaired();
     printShoppingList.mockRejectedValue(new DOMException("User cancelled the requestDevice() chooser.", "NotFoundError"));
     renderReview();
     fireEvent.click(screen.getByTestId("print-list-button"));
     await waitFor(() => expect(printShoppingList).toHaveBeenCalled());
     expect(screen.queryByTestId("print-list-status")).toBeNull();
-    expect(screen.getByTestId("print-list-button").textContent).toContain("Print lijstje");
+    expect(screen.getByTestId("print-list-button")).toHaveProperty("disabled", false);
   });
 
   it("shows a concise Dutch error when printing fails", async () => {
+    markMiniPrinterPaired();
     printShoppingList.mockRejectedValue(new Error("De verbinding met de printer is verbroken."));
     renderReview();
     fireEvent.click(screen.getByTestId("print-list-button"));

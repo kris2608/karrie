@@ -14,6 +14,7 @@ export {
   isMiniPrinterSupported,
   isSecureBluetoothContext,
   isWebBluetoothSupported,
+  PRINTER_RECONNECT_TIMEOUT_MS,
   feedTestPaper,
   printShoppingList,
   printTestReceipt,
@@ -35,8 +36,16 @@ export {
   type PrintStep,
 } from "./protocol";
 export { readSavedPrinterProtocol, savePrinterProtocol, PRINTER_PROTOCOL_STORAGE_KEY } from "./protocolPreference";
+export {
+  hasConnectedMiniPrinter,
+  markMiniPrinterPaired,
+  readPairedPrinter,
+  MINI_PRINTER_DEVICE_STORAGE_KEY,
+  MINI_PRINTER_PAIRED_STORAGE_KEY,
+  type PairedPrinter,
+} from "./printerPairing";
 export { canvasToPrinterRaster, packMonochromeRaster, packPrinterRaster, type PackedRaster, type RasterImage } from "./raster";
-export { atkinsonDither, ditherRgbaRegion, rgbaToGray, thresholdRgba } from "./dither";
+export { atkinsonDither, ditherRgbaRegion, enhanceThermalGray, rgbaToGray, thresholdRgba } from "./dither";
 export { drawTestReceipt, formatReceiptTimestamp, renderTestReceiptCanvas, TEST_RECEIPT_HEIGHT, TEST_RECEIPT_ITEMS } from "./receipt";
 export {
   drawShoppingListReceipt,

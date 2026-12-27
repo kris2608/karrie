@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { PressButton } from "../../components/ui/PressButton";
 import type { Adventure } from "../../domain/types";
 import {
   describePrinterError,
+  hasConnectedMiniPrinter,
   isMiniPrinterSupported,
   printShoppingList,
   type PrintJobProgress,
@@ -10,9 +10,9 @@ import {
 
 type PrintUiState = "idle" | "busy" | "success" | "error";
 
-function PrinterIcon() {
+export function PrinterIcon() {
   return (
-    <svg className="print-list-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
       <path
         d="M7 8V4.8A1.8 1.8 0 0 1 8.8 3h6.4A1.8 1.8 0 0 1 17 4.8V8"
         fill="none"
@@ -37,23 +37,28 @@ function isChooserCancel(error: unknown): boolean {
   return error instanceof DOMException && error.name === "NotFoundError";
 }
 
-type PrintListControlProps = {
-  adventure: Adventure;
-  offers?: ReadonlyMap<string, boolean>;
+/** Header print is offered only after a parent has already paired a mini printer. */
+export function canShowShoppingListPrint(itemCount: number): boolean {
+  return isMiniPrinterSupported() && hasConnectedMiniPrinter() && itemCount > 0;
+}
+
+export type PrintListJob = {
+  visible: boolean;
+  busy: boolean;
+  status: string | null;
+  error: boolean;
+  runPrint: () => Promise<void>;
 };
 
-/** Secondary shopping-list action: print a 58 mm checklist on the Crafts mini printer. */
-export function PrintListControl({ adventure, offers }: PrintListControlProps) {
+export function usePrintListJob(adventure: Adventure, offers?: ReadonlyMap<string, boolean>): PrintListJob {
   const [state, setState] = useState<PrintUiState>("idle");
   const [progress, setProgress] = useState<PrintJobProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  if (!isMiniPrinterSupported() || adventure.items.length === 0) return null;
-
+  const visible = canShowShoppingListPrint(adventure.items.length);
   const busy = state === "busy";
 
   async function runPrint(): Promise<void> {
-    if (busy) return;
+    if (!visible || busy) return;
     setState("busy");
     setError(null);
     setProgress({ stage: "connecting", percent: 0 });
@@ -80,28 +85,34 @@ export function PrintListControl({ adventure, offers }: PrintListControlProps) {
   const status =
     state === "busy" ? progressLabel(progress) : state === "success" ? "Lijstje geprint!" : state === "error" ? error : null;
 
+  return { visible, busy, status, error: state === "error", runPrint };
+}
+
+export function PrintListButton({ job }: { job: PrintListJob }) {
+  if (!job.visible) return null;
   return (
-    <div className="print-list" data-testid="print-list">
-      <PressButton
-        variant="quiet"
-        wide
-        className="print-list-button"
-        data-testid="print-list-button"
-        disabled={busy}
-        onClick={() => void runPrint()}
-      >
-        <PrinterIcon />
-        {busy ? progressLabel(progress) : "Print lijstje"}
-      </PressButton>
-      {status && (
-        <p
-          className={state === "error" ? "print-list-status is-error" : "print-list-status"}
-          data-testid="print-list-status"
-          role="status"
-        >
-          {status}
-        </p>
-      )}
-    </div>
+    <button
+      type="button"
+      className="round-button review-header-icon"
+      data-testid="print-list-button"
+      aria-label="Print lijstje"
+      disabled={job.busy}
+      onClick={() => void job.runPrint()}
+    >
+      <PrinterIcon />
+    </button>
+  );
+}
+
+export function PrintListStatus({ job }: { job: PrintListJob }) {
+  if (!job.status) return null;
+  return (
+    <p
+      className={job.error ? "print-list-status is-error" : "print-list-status"}
+      data-testid="print-list-status"
+      role="status"
+    >
+      {job.status}
+    </p>
   );
 }
