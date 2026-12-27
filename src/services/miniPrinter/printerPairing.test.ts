@@ -28,8 +28,14 @@ describe("mini printer pairing", () => {
 
   it("clears the paired flag and remembered printer", () => {
     markMiniPrinterPaired({ id: "printer-1", name: "FICHERO CRAFTS&CO|4777" });
+    localStorage.setItem("karrie_mini_printer_shutdown", JSON.stringify({ printerKey: "printer-1", applied: true, minutes: 30 }));
+    localStorage.setItem("karrie_mini_printer_paper", "labels");
+    localStorage.setItem("karrie_mini_printer_health", JSON.stringify({ batteryPercent: 94, statusByte: 0 }));
     clearMiniPrinterPairing();
     expect(hasConnectedMiniPrinter()).toBe(false);
     expect(readPairedPrinter()).toBeNull();
+    expect(localStorage.getItem("karrie_mini_printer_shutdown")).toBeNull();
+    expect(localStorage.getItem("karrie_mini_printer_paper")).toBeNull();
+    expect(localStorage.getItem("karrie_mini_printer_health")).toBeNull();
   });
 });

@@ -1,3 +1,7 @@
+import { MINI_PRINTER_PAPER_STORAGE_KEY } from "./paperType";
+import { MINI_PRINTER_HEALTH_STORAGE_KEY } from "./printerStatus";
+import { MINI_PRINTER_SHUTDOWN_STORAGE_KEY } from "./shutdown";
+
 export const MINI_PRINTER_PAIRED_STORAGE_KEY = "karrie_mini_printer_paired";
 export const MINI_PRINTER_DEVICE_STORAGE_KEY = "karrie_mini_printer_device";
 
@@ -51,6 +55,9 @@ export function clearMiniPrinterPairing(
   try {
     storage?.removeItem(MINI_PRINTER_PAIRED_STORAGE_KEY);
     storage?.removeItem(MINI_PRINTER_DEVICE_STORAGE_KEY);
+    storage?.removeItem(MINI_PRINTER_SHUTDOWN_STORAGE_KEY);
+    storage?.removeItem(MINI_PRINTER_HEALTH_STORAGE_KEY);
+    storage?.removeItem(MINI_PRINTER_PAPER_STORAGE_KEY);
   } catch {
     // Private mode can refuse storage; the in-memory session is still dropped by the caller.
   }
