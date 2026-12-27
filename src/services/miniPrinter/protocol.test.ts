@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLE_CHUNK_DELAY_MS, BLE_CHUNK_SIZE, PRINTER_BYTES_PER_ROW } from "./constants";
+import { BLE_CHUNK_DELAY_MS, BLE_CHUNK_SIZE, BLE_RASTER_CHUNK_SIZE, PRINTER_BYTES_PER_ROW } from "./constants";
 import { buildFeedSteps, buildPrintSteps, buildRasterCommand, chunkBytes } from "./protocol";
 
 function blankRaster(height: number): Uint8Array {
@@ -120,8 +120,9 @@ describe("buildFeedSteps", () => {
 });
 
 describe("chunkBytes", () => {
-  it("splits payloads into 20-byte BLE chunks with a 15 ms raster delay", () => {
+  it("keeps 20-byte fallback chunks and starts raster writes at 96 bytes", () => {
     expect(BLE_CHUNK_SIZE).toBe(20);
+    expect(BLE_RASTER_CHUNK_SIZE).toBe(96);
     expect(BLE_CHUNK_DELAY_MS).toBe(15);
     const data = Uint8Array.from({ length: 50 }, (_, index) => index);
     const chunks = chunkBytes(data);
@@ -130,5 +131,8 @@ describe("chunkBytes", () => {
     expect(chunks[1]).toHaveLength(20);
     expect(chunks[2]).toHaveLength(10);
     expect(chunks[2]?.[0]).toBe(40);
+    const rasterChunks = chunkBytes(data, BLE_RASTER_CHUNK_SIZE);
+    expect(rasterChunks).toHaveLength(1);
+    expect(rasterChunks[0]).toHaveLength(50);
   });
 });

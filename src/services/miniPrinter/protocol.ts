@@ -1,5 +1,6 @@
 import {
   BLE_CHUNK_SIZE,
+  BLE_RASTER_CHUNK_SIZE,
   CMD_DENSITY_MEDIUM,
   CMD_ENABLE_AIYIN,
   CMD_ENABLE_LUJIANG,
@@ -55,7 +56,7 @@ export function buildRasterCommand(raster: Uint8Array, height: number, bytesPerR
 /** One GS v 0 payload for the whole bitmap. 4777_BLE shuts off if ESC J or extra bands interrupt it. */
 function rasterStep(raster: Uint8Array, height: number): PrintStep {
   const bytes = buildRasterCommand(raster, height);
-  const chunks = Math.max(1, Math.ceil(bytes.length / BLE_CHUNK_SIZE));
+  const chunks = Math.max(1, Math.ceil(bytes.length / BLE_RASTER_CHUNK_SIZE));
   return step("raster", `Stap: raster (${chunks} chunks)`, bytes);
 }
 

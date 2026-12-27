@@ -3,9 +3,13 @@ export const PRINTER_WIDTH_PX = 384;
 export const PRINTER_BYTES_PER_ROW = 48;
 export const PRINTER_DPI = 203;
 
-/** BLE 4.0 ATT payload: default MTU 23 minus 3. Android Chrome can reject larger writes. */
+/** BLE 4.0 ATT payload: default MTU 23 minus 3. Guaranteed fallback when larger writes fail. */
 export const BLE_CHUNK_SIZE = 20;
-/** Pause between 20-byte raster chunks. 15 ms is the pacing that printed cleanly on 4777_BLE. */
+/** Two full 48-byte printer rows. Safe starting size for Android Chrome Web Bluetooth MTU. */
+export const BLE_RASTER_CHUNK_SIZE = 96;
+/** Adaptive raster write sizes: start fast, step down if the stack rejects an oversized packet. */
+export const BLE_CHUNK_SIZE_LADDER = [BLE_RASTER_CHUNK_SIZE, 64, BLE_CHUNK_SIZE] as const;
+/** Pause between raster chunks. 15 ms is the pacing that printed cleanly on 4777_BLE. */
 export const BLE_CHUNK_DELAY_MS = 15;
 /** Pause between separate control frames (enable, wake, density, feed, stop). */
 export const BLE_STEP_DELAY_MS = 50;
