@@ -609,6 +609,45 @@ describe("battery, status, and paper type", () => {
     expectNoUnsafePrinterCommands(written);
   });
 
+  it("does not send parent battery or status queries while a print is in flight", async () => {
+    const written: Written = [];
+    let releasePrint: (() => void) | undefined;
+    const printGate = new Promise<void>((resolve) => {
+      releasePrint = resolve;
+    });
+    let printStarted = false;
+    const { bluetooth, write } = mockPrinter(written);
+    const session = await connectMiniPrinter({ bluetooth, sleep: async () => undefined, commandTimeoutMs: 40 });
+    written.length = 0;
+
+    const originalWrite = write.writeValueWithoutResponse.bind(write);
+    write.writeValueWithoutResponse = async (value: BufferSource) => {
+      await originalWrite(value);
+      const bytes = bytesFrom(value);
+      if (!printStarted && bytes[0] === 0x10 && bytes[1] === 0xff && bytes[2] === 0xf1 && bytes[3] === 0x03) {
+        printStarted = true;
+        await printGate;
+      }
+    };
+
+    installPrintCanvasMock();
+    const printPromise = printTestReceipt(session, "lujiang");
+    await vi.waitFor(() => expect(printStarted).toBe(true));
+    const writesBeforeRefresh = written.length;
+    const snapshot = await refreshMiniPrinterParentState();
+    expect(written).toHaveLength(writesBeforeRefresh);
+    expect(written.some((chunk) => chunk[0] === 0x10 && chunk[1] === 0xff && chunk[2] === 0x50 && chunk[3] === 0xf1)).toBe(false);
+    expect(written.some((chunk) => isLuckPrinterCommand(chunk, 0x70))).toBe(false);
+    expect(written.some((chunk) => isLuckPrinterCommand(chunk, 0x40))).toBe(false);
+    expect(snapshot).toEqual(readMiniPrinterParentSnapshot());
+
+    releasePrint?.();
+    await printPromise;
+    expect([...written[0]!]).toEqual([0x10, 0xff, 0xf1, 0x03]);
+    expect([...written.at(-1)!]).toEqual([0x10, 0xff, 0xf1, 0x45]);
+    vi.restoreAllMocks();
+  });
+
   it("sends only the proven Lujiang frames during a test print", async () => {
     const written: Written = [];
     const { bluetooth } = mockPrinter(written);
