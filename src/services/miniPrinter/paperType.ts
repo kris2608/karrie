@@ -1,12 +1,10 @@
-import { CMD_PAPER_CONTINUOUS, CMD_PAPER_LABELS } from "./constants";
-
 export const MINI_PRINTER_PAPER_STORAGE_KEY = "karrie_mini_printer_paper";
 
 export type MiniPrinterPaperType = "continuous" | "labels";
 
-export const PRINTER_PAPER_OPTIONS: ReadonlyArray<{ id: MiniPrinterPaperType; label: string; code: number }> = [
-  { id: "continuous", label: "Doorlopend", code: 0x02 },
-  { id: "labels", label: "Stickers / labels", code: 0x00 },
+export const PRINTER_PAPER_OPTIONS: ReadonlyArray<{ id: MiniPrinterPaperType; label: string }> = [
+  { id: "continuous", label: "Doorlopend" },
+  { id: "labels", label: "Stickers / labels" },
 ];
 
 function defaultStorage(): Storage | null {
@@ -48,9 +46,4 @@ export function clearPaperType(storage: Pick<Storage, "removeItem"> | null = def
   } catch {
     // Private mode can refuse storage.
   }
-}
-
-/** `10 FF 84 nn` — `02` continuous, `00` gap / pre-cut labels. */
-export function encodePaperTypeCommand(paperType: MiniPrinterPaperType): Uint8Array {
-  return paperType === "labels" ? CMD_PAPER_LABELS : CMD_PAPER_CONTINUOUS;
 }

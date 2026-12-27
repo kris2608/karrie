@@ -14,15 +14,13 @@ import {
   readSavedPrinterProtocol,
   refreshMiniPrinterParentState,
   setMiniPrinterPaperType,
-  setMiniPrinterShutdownMinutes,
-  SHUTDOWN_PILL_MINUTES,
   type MiniPrinterPaperType,
   type MiniPrinterParentSnapshot,
   type MiniPrinterSession,
 } from "../../services/miniPrinter";
 import { PrinterIcon } from "../review/PrintListControl";
 
-type PrinterUiState = "idle" | "connecting" | "printing" | "saving" | "success" | "error";
+type PrinterUiState = "idle" | "connecting" | "printing" | "success" | "error";
 
 type PairedView = {
   name: string;
@@ -93,7 +91,7 @@ export function MiniPrinterSettings() {
   const [state, setState] = useState<PrinterUiState>("idle");
   const [status, setStatus] = useState<string | null>(null);
 
-  const busy = state === "connecting" || state === "printing" || state === "saving";
+  const busy = state === "connecting" || state === "printing";
 
   function rememberPaired(printer: MiniPrinterSession): void {
     setPaired({ name: printerLabel(printer.name) });
@@ -132,11 +130,9 @@ export function MiniPrinterSettings() {
     try {
       const printer = await ensurePrinter();
       rememberPaired(printer);
-      await syncParentState(true);
       setState("printing");
       setStatus("Bezig met printen…");
       await printTestReceipt(printer, readSavedPrinterProtocol());
-      await syncParentState(true);
       setState("success");
       setStatus("Testprint verstuurd.");
     } catch (error) {
@@ -147,48 +143,14 @@ export function MiniPrinterSettings() {
     }
   }
 
-  async function chooseShutdown(minutes: number): Promise<void> {
-    if (unsupported || busy) return;
-    const live = Boolean(currentMiniPrinter());
-    if (live) {
-      setState("saving");
-      setStatus("Verbinden met de printer…");
-    }
-    try {
-      const snapshot = await setMiniPrinterShutdownMinutes(minutes);
-      setPaired(readPairedView());
-      setParent(snapshot);
-      setState("success");
-      setStatus(live ? `Uitschakeltijd: ${snapshot.shutdownMinutes ?? minutes} min.` : "Opgeslagen · wordt ingesteld bij de volgende print");
-    } catch (error) {
-      setPaired(readPairedView());
-      setParent(readMiniPrinterParentSnapshot());
-      setState("error");
-      setStatus(describePrinterSetupError(error));
-    }
-  }
-
   async function choosePaperType(paperType: MiniPrinterPaperType): Promise<void> {
     if (unsupported || busy) return;
-    const live = Boolean(currentMiniPrinter());
-    if (live) {
-      setState("saving");
-      setStatus("Verbinden met de printer…");
-    }
     try {
       const snapshot = await setMiniPrinterPaperType(paperType);
-      setPaired(readPairedView());
       setParent(snapshot);
       setState("success");
-      setStatus(
-        live
-          ? paperType === "labels"
-            ? "Papiertype: stickers / labels."
-            : "Papiertype: doorlopend."
-          : "Opgeslagen · wordt ingesteld bij de volgende print",
-      );
+      setStatus(paperType === "labels" ? "Papiertype: stickers / labels." : "Papiertype: doorlopend.");
     } catch (error) {
-      setPaired(readPairedView());
       setParent(readMiniPrinterParentSnapshot());
       setState("error");
       setStatus(describePrinterSetupError(error));
@@ -243,31 +205,6 @@ export function MiniPrinterSettings() {
               Aan het opladen
             </p>
           )}
-          <div className="mini-printer-setting" data-testid="mini-printer-shutdown">
-            <p className="mini-printer-setting-label">
-              <span>Uitschakeltijd</span>
-              <small>{parent.shutdownMinutes != null ? `${parent.shutdownMinutes} min` : "—"}</small>
-            </p>
-            <div className="mini-printer-pills" role="radiogroup" aria-label="Uitschakeltijd">
-              {SHUTDOWN_PILL_MINUTES.map((minutes) => {
-                const active = parent.shutdownMinutes === minutes;
-                return (
-                  <button
-                    key={minutes}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    className={active ? "chip retailer-chip is-active" : "chip retailer-chip"}
-                    data-testid={`mini-printer-shutdown-${minutes}`}
-                    disabled={busy}
-                    onClick={() => void chooseShutdown(minutes)}
-                  >
-                    {minutes} min
-                  </button>
-                );
-              })}
-            </div>
-          </div>
           <div className="mini-printer-setting" data-testid="mini-printer-paper">
             <p className="mini-printer-setting-label">
               <span>Papiertype</span>
