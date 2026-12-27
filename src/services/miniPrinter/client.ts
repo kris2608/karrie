@@ -3,16 +3,37 @@ import {
   BLE_CHUNK_SIZE,
   BLE_STEP_DELAY_MS,
   CMD_QUERY_ALL_INFO,
+  CMD_QUERY_BATTERY,
   CMD_QUERY_STATUS,
+  CMD_READ_SHUTDOWN,
   KNOWN_PRINTER_CHANNELS,
   OPTIONAL_PRINTER_SERVICES,
 } from "./constants";
 import { dataViewToBytes, formatPrinterPayload } from "./notify";
+import { encodePaperTypeCommand, readSavedPaperType, savePaperType, type MiniPrinterPaperType } from "./paperType";
+import {
+  parseBatteryFromAllInfo,
+  parseBatteryPercent,
+  parsePrinterStatusByte,
+  printerStatusAbortMessage,
+  printerStatusIsCharging,
+  printerStatusWarnings,
+  readSavedPrinterHealth,
+  savePrinterHealth,
+} from "./printerStatus";
 import { buildFeedSteps, buildPrintSteps, chunkBytes, type PrinterProtocol, type PrintStep } from "./protocol";
 import { canvasToPrinterRaster, type PackedRaster } from "./raster";
 import { renderTestReceiptCanvas } from "./receipt";
 import { clearMiniPrinterPairing, markMiniPrinterPaired, readPairedPrinter } from "./printerPairing";
 import { readSavedPrinterProtocol } from "./protocolPreference";
+import {
+  DEFAULT_SHUTDOWN_MINUTES,
+  encodeShutdownCommand,
+  hasShutdownPreference,
+  parseShutdownMinutes,
+  readSavedShutdownMinutes,
+  saveShutdownPreference,
+} from "./shutdown";
 import {
   renderShoppingListReceiptCanvas,
   shoppingListPrintStore,
@@ -42,6 +63,11 @@ export type MiniPrinterSession = {
   printRaster(raster: PackedRaster, protocol: PrinterProtocol, onProgress?: (progress: PrintProgress) => void): Promise<void>;
   printCanvas(canvas: HTMLCanvasElement, protocol: PrinterProtocol, onProgress?: (progress: PrintProgress) => void): Promise<void>;
   feedPaper(protocol: PrinterProtocol): Promise<void>;
+  readShutdownMinutes(): Promise<number | null>;
+  setShutdownMinutes(minutes: number): Promise<void>;
+  readBatteryPercent(): Promise<number | null>;
+  readPrinterStatus(): Promise<number | null>;
+  setPaperType(paperType: MiniPrinterPaperType): Promise<void>;
 };
 
 export type MiniPrinterConnectOptions = {
@@ -50,10 +76,25 @@ export type MiniPrinterConnectOptions = {
   onNotify?: (line: string) => void;
   /** How long to wait for a remembered printer before falling back to the chooser. */
   reconnectTimeoutMs?: number;
+  /** How long to wait for a notify reply to a config/status command. */
+  commandTimeoutMs?: number;
+};
+
+export type MiniPrinterParentSnapshot = {
+  shutdownMinutes: number | null;
+  batteryPercent: number | null;
+  statusByte: number | null;
+  warnings: string[];
+  charging: boolean;
+  paperType: MiniPrinterPaperType;
 };
 
 /** Default wait for in-memory / getDevices() reconnect before showing the chooser. */
 export const PRINTER_RECONNECT_TIMEOUT_MS = 4000;
+/** Short wait for LuckPrinter notify replies to config and status commands. */
+export const PRINTER_COMMAND_TIMEOUT_MS = 450;
+/** Pause after `10 FF F1 45` before any shutdown/status command. */
+export const PRINTER_POST_PRINT_SETTLE_MS = 220;
 
 type Channel = {
   write: BluetoothRemoteGATTCharacteristic;
@@ -69,6 +110,9 @@ type WriteState = {
 
 let activeSession: MiniPrinterSession | null = null;
 let lastDevice: BluetoothDevice | null = null;
+let pendingNotify: ((bytes: Uint8Array | null) => void) | null = null;
+let commandTimeoutMs = PRINTER_COMMAND_TIMEOUT_MS;
+let activeSleep: (ms: number) => Promise<void> = defaultSleep;
 const notifyLog: string[] = [];
 const NOTIFY_LOG_LIMIT = 40;
 
@@ -279,6 +323,27 @@ async function findFallbackChannel(server: BluetoothRemoteGATTServer): Promise<C
   return null;
 }
 
+function settlePendingNotify(bytes: Uint8Array | null): void {
+  const waiter = pendingNotify;
+  pendingNotify = null;
+  waiter?.(bytes);
+}
+
+function waitForPrinterNotify(timeoutMs: number): Promise<Uint8Array | null> {
+  settlePendingNotify(null);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      if (pendingNotify === finish) pendingNotify = null;
+      resolve(null);
+    }, timeoutMs);
+    const finish = (bytes: Uint8Array | null) => {
+      clearTimeout(timer);
+      resolve(bytes);
+    };
+    pendingNotify = finish;
+  });
+}
+
 async function subscribeNotify(
   characteristic: BluetoothRemoteGATTCharacteristic | null,
   onNotify?: (line: string) => void,
@@ -289,13 +354,28 @@ async function subscribeNotify(
     const target = event.target as BluetoothRemoteGATTCharacteristic | null;
     const value = target?.value;
     if (!value) return;
-    rememberNotify(formatPrinterPayload(dataViewToBytes(value)), onNotify);
+    const bytes = dataViewToBytes(value);
+    rememberNotify(formatPrinterPayload(bytes), onNotify);
+    settlePendingNotify(bytes);
   });
   try {
     await characteristic.startNotifications();
   } catch {
     rememberNotify("Kon printermeldingen niet beluisteren.", onNotify);
   }
+}
+
+async function writeCommandAndWait(
+  write: BluetoothRemoteGATTCharacteristic,
+  command: Uint8Array,
+  sleep: (ms: number) => Promise<void>,
+  writeState: WriteState,
+  onNotify: ((line: string) => void) | undefined,
+  timeoutMs: number,
+): Promise<Uint8Array | null> {
+  const pending = waitForPrinterNotify(timeoutMs);
+  await writeBytes(write, command, sleep, writeState, onNotify);
+  return pending;
 }
 
 function createSession(
@@ -333,6 +413,47 @@ function createSession(
     async feedPaper(protocol) {
       await writeSteps(write, buildFeedSteps(protocol), sleep, writeState, onNotify);
       await sleep(280);
+    },
+    async readShutdownMinutes() {
+      try {
+        const bytes = await writeCommandAndWait(write, CMD_READ_SHUTDOWN, sleep, writeState, onNotify, commandTimeoutMs);
+        return parseShutdownMinutes(bytes);
+      } catch {
+        return null;
+      }
+    },
+    async setShutdownMinutes(minutes) {
+      const pending = waitForPrinterNotify(Math.min(commandTimeoutMs, 280));
+      await writeBytes(write, encodeShutdownCommand(minutes), sleep, writeState, onNotify);
+      await pending;
+    },
+    async readBatteryPercent() {
+      try {
+        const bytes = await writeCommandAndWait(write, CMD_QUERY_BATTERY, sleep, writeState, onNotify, commandTimeoutMs);
+        const parsed = parseBatteryPercent(bytes);
+        if (parsed != null) return parsed;
+      } catch {
+        // Fall through to the all-info query.
+      }
+      try {
+        const bytes = await writeCommandAndWait(write, CMD_QUERY_ALL_INFO, sleep, writeState, onNotify, commandTimeoutMs);
+        return parseBatteryFromAllInfo(bytes);
+      } catch {
+        return null;
+      }
+    },
+    async readPrinterStatus() {
+      try {
+        const bytes = await writeCommandAndWait(write, CMD_QUERY_STATUS, sleep, writeState, onNotify, commandTimeoutMs);
+        return parsePrinterStatusByte(bytes);
+      } catch {
+        return null;
+      }
+    },
+    async setPaperType(paperType) {
+      const pending = waitForPrinterNotify(Math.min(commandTimeoutMs, 280));
+      await writeBytes(write, encodePaperTypeCommand(paperType), sleep, writeState, onNotify);
+      await pending;
     },
   };
 
@@ -419,19 +540,151 @@ async function tryRememberedDevice(
   }
 }
 
+async function maybeApplyDefaultShutdown(session: MiniPrinterSession): Promise<void> {
+  if (hasShutdownPreference(session)) return;
+  await session.setShutdownMinutes(DEFAULT_SHUTDOWN_MINUTES);
+  saveShutdownPreference(session, DEFAULT_SHUTDOWN_MINUTES, true);
+}
+
+async function maybeApplySavedPaperType(session: MiniPrinterSession): Promise<void> {
+  if (readSavedPaperType() !== "labels") return;
+  await session.setPaperType("labels");
+}
+
+/** Best-effort first-use setup. Never throws into pairing or printing. */
+async function afterPrinterReady(session: MiniPrinterSession, sleep: (ms: number) => Promise<void>): Promise<void> {
+  try {
+    await maybeApplyDefaultShutdown(session);
+  } catch {
+    // Unsupported firmware must not break pairing.
+  }
+  try {
+    await maybeApplySavedPaperType(session);
+  } catch {
+    // Paper-type select is optional on continuous 4777_BLE rolls.
+  }
+  try {
+    await sleep(0);
+  } catch {
+    // Ignore a cancelled settle.
+  }
+}
+
+async function afterPrintJob(session: MiniPrinterSession, sleep: (ms: number) => Promise<void> = defaultSleep): Promise<void> {
+  try {
+    await sleep(PRINTER_POST_PRINT_SETTLE_MS);
+    await maybeApplyDefaultShutdown(session);
+  } catch {
+    // First-use shutdown must never undo a finished print.
+  }
+}
+
+async function assertPrinterReadyToPrint(session: MiniPrinterSession): Promise<void> {
+  let status: number | null = null;
+  try {
+    status = await session.readPrinterStatus();
+  } catch {
+    return;
+  }
+  if (status == null) return;
+  savePrinterHealth({ statusByte: status });
+  const message = printerStatusAbortMessage(status);
+  if (message) throw new Error(message);
+}
+
+export function readMiniPrinterParentSnapshot(): MiniPrinterParentSnapshot {
+  const health = readSavedPrinterHealth();
+  return {
+    shutdownMinutes: readSavedShutdownMinutes(),
+    batteryPercent: health.batteryPercent,
+    statusByte: health.statusByte,
+    warnings: printerStatusWarnings(health.statusByte),
+    charging: printerStatusIsCharging(health.statusByte),
+    paperType: readSavedPaperType(),
+  };
+}
+
+/** Read live shutdown, battery, and status after a Voor ouders connection. */
+export async function refreshMiniPrinterParentState(): Promise<MiniPrinterParentSnapshot> {
+  const session = currentMiniPrinter();
+  if (!session || typeof session.readShutdownMinutes !== "function") return readMiniPrinterParentSnapshot();
+  try {
+    await maybeApplyDefaultShutdown(session);
+  } catch {
+    // Keep showing the last known parent settings.
+  }
+  try {
+    const minutes = await session.readShutdownMinutes();
+    if (minutes != null) saveShutdownPreference(session, minutes, hasShutdownPreference(session) || minutes === DEFAULT_SHUTDOWN_MINUTES);
+  } catch {
+    // Timeout or unsupported read leaves the stored value.
+  }
+  try {
+    const batteryPercent = await session.readBatteryPercent();
+    if (batteryPercent != null) savePrinterHealth({ batteryPercent });
+  } catch {
+    // Battery is informational.
+  }
+  try {
+    const statusByte = await session.readPrinterStatus();
+    if (statusByte != null) savePrinterHealth({ statusByte });
+  } catch {
+    // Status is informational unless a print job sees a fault.
+  }
+  return readMiniPrinterParentSnapshot();
+}
+
+export async function setMiniPrinterShutdownMinutes(
+  minutes: number,
+  options: MiniPrinterConnectOptions = {},
+): Promise<MiniPrinterParentSnapshot> {
+  const session = currentMiniPrinter() ?? (await connectMiniPrinter(options));
+  await session.setShutdownMinutes(minutes);
+  saveShutdownPreference(session, minutes, true);
+  try {
+    const verified = await session.readShutdownMinutes();
+    if (verified != null) saveShutdownPreference(session, verified, true);
+  } catch {
+    // Keep the chosen minutes when the printer stays silent.
+  }
+  return readMiniPrinterParentSnapshot();
+}
+
+export async function setMiniPrinterPaperType(
+  paperType: MiniPrinterPaperType,
+  options: MiniPrinterConnectOptions = {},
+): Promise<MiniPrinterParentSnapshot> {
+  savePaperType(paperType);
+  const session = currentMiniPrinter() ?? (await connectMiniPrinter(options));
+  try {
+    await session.setPaperType(paperType);
+  } catch {
+    // Remember the parent choice even if this firmware ignores 10 FF 84.
+  }
+  return readMiniPrinterParentSnapshot();
+}
+
 export async function connectMiniPrinter(options: MiniPrinterConnectOptions = {}): Promise<MiniPrinterSession> {
   const bluetooth = options.bluetooth ?? navigator.bluetooth;
   if (!bluetooth) throw new Error("Deze browser ondersteunt geen Web Bluetooth.");
   if (!isSecureBluetoothContext()) throw new Error("Bluetooth printen heeft een veilige verbinding (https) nodig.");
 
-  const existing = currentMiniPrinter();
-  if (existing) return existing;
-
   const sleep = options.sleep ?? defaultSleep;
   const timeoutMs = options.reconnectTimeoutMs ?? PRINTER_RECONNECT_TIMEOUT_MS;
+  commandTimeoutMs = options.commandTimeoutMs ?? PRINTER_COMMAND_TIMEOUT_MS;
+  activeSleep = sleep;
+
+  const existing = currentMiniPrinter();
+  if (existing) {
+    await afterPrinterReady(existing, sleep);
+    return existing;
+  }
 
   const fromMemory = await tryRememberedDevice(lastDevice, sleep, options.onNotify, timeoutMs);
-  if (fromMemory) return fromMemory;
+  if (fromMemory) {
+    await afterPrinterReady(fromMemory, sleep);
+    return fromMemory;
+  }
 
   if (typeof bluetooth.getDevices === "function") {
     try {
@@ -439,7 +692,10 @@ export async function connectMiniPrinter(options: MiniPrinterConnectOptions = {}
       const remembered = pickRememberedDevice(devices, readPairedPrinter());
       if (remembered && remembered !== lastDevice) {
         const fromKnown = await tryRememberedDevice(remembered, sleep, options.onNotify, timeoutMs);
-        if (fromKnown) return fromKnown;
+        if (fromKnown) {
+          await afterPrinterReady(fromKnown, sleep);
+          return fromKnown;
+        }
       }
     } catch (error) {
       rememberBluetoothDiagnostic(error, options.onNotify);
@@ -451,7 +707,9 @@ export async function connectMiniPrinter(options: MiniPrinterConnectOptions = {}
       acceptAllDevices: true,
       optionalServices: [...OPTIONAL_PRINTER_SERVICES],
     });
-    return await openPrinterSession(device, sleep, options.onNotify, null);
+    const session = await openPrinterSession(device, sleep, options.onNotify, null);
+    await afterPrinterReady(session, sleep);
+    return session;
   } catch (error) {
     rememberBluetoothDiagnostic(error, options.onNotify);
     throw error;
@@ -464,11 +722,13 @@ export async function printTestReceipt(
   onProgress?: (progress: PrintProgress) => void,
   now = new Date(),
 ): Promise<void> {
+  await assertPrinterReadyToPrint(session);
   await withPrintScreenWakeLock(async () => {
     const canvas = await renderTestReceiptCanvas(now);
     await session.printCanvas(canvas, protocol, onProgress);
   });
   markMiniPrinterPaired({ id: session.id, name: session.name });
+  await afterPrintJob(session, activeSleep);
 }
 
 export async function feedTestPaper(session: MiniPrinterSession, protocol: PrinterProtocol): Promise<void> {
@@ -511,6 +771,7 @@ export async function printShoppingList(
       });
     }
 
+    await assertPrinterReadyToPrint(session);
     reportJobProgress(onProgress, "printing", 4);
     const input: ShoppingReceiptInput = {
       title: shoppingListPrintTitle(adventure),
@@ -524,6 +785,7 @@ export async function printShoppingList(
       reportJobProgress(onProgress, "printing", 4 + ratio * 95);
     });
     markMiniPrinterPaired({ id: session.id, name: session.name });
+    await afterPrintJob(session, options.sleep ?? activeSleep);
     reportJobProgress(onProgress, "done", 100);
   });
 }
@@ -543,6 +805,7 @@ function dropPrinterLink(): void {
   }
   activeSession = null;
   lastDevice = null;
+  settlePendingNotify(null);
   notifyLog.length = 0;
 }
 

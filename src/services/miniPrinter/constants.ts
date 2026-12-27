@@ -64,3 +64,11 @@ export const CMD_FEED_RECEIPT = Uint8Array.of(0x1b, 0x4a, 0x80);
 export const CMD_FORM_FEED = Uint8Array.of(0x1d, 0x0c);
 export const CMD_QUERY_ALL_INFO = Uint8Array.of(0x10, 0xff, 0x70);
 export const CMD_QUERY_STATUS = Uint8Array.of(0x10, 0xff, 0x40);
+/** LuckPrinter / Lujiang: set auto-shutdown minutes as `10 FF 12 HH LL`. */
+export const CMD_SET_SHUTDOWN = Uint8Array.of(0x10, 0xff, 0x12);
+/** LuckPrinter / Lujiang: read auto-shutdown minutes as `10 FF 13`. */
+export const CMD_READ_SHUTDOWN = Uint8Array.of(0x10, 0xff, 0x13);
+/** LuckPrinter: battery `[status, percent]` from `10 FF 50 F1`. */
+export const CMD_QUERY_BATTERY = Uint8Array.of(0x10, 0xff, 0x50, 0xf1);
+/** Gap / pre-cut labels. Continuous roll stays `CMD_PAPER_CONTINUOUS` (`02`). */
+export const CMD_PAPER_LABELS = Uint8Array.of(0x10, 0xff, 0x84, 0x00);

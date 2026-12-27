@@ -7,10 +7,16 @@ import {
   forgetMiniPrinter,
   printShoppingList,
   printTestReceipt,
+  readMiniPrinterParentSnapshot,
   recentPrinterMessages,
+  refreshMiniPrinterParentState,
   resetMiniPrinterForTests,
+  setMiniPrinterPaperType,
+  setMiniPrinterShutdownMinutes,
 } from "./client";
 import { BLE_CHUNK_DELAY_MS, BLE_CHUNK_SIZE, BLE_STEP_DELAY_MS, CHAR_FF01_NOTIFY, CHAR_FF02_WRITE, SERVICE_FF00 } from "./constants";
+import { MINI_PRINTER_PAPER_STORAGE_KEY, readSavedPaperType } from "./paperType";
+import { MINI_PRINTER_HEALTH_STORAGE_KEY } from "./printerStatus";
 import {
   hasConnectedMiniPrinter,
   MINI_PRINTER_DEVICE_STORAGE_KEY,
@@ -18,6 +24,12 @@ import {
   markMiniPrinterPaired,
   readPairedPrinter,
 } from "./printerPairing";
+import {
+  hasShutdownPreference,
+  MINI_PRINTER_SHUTDOWN_STORAGE_KEY,
+  readSavedShutdownMinutes,
+  saveShutdownPreference,
+} from "./shutdown";
 
 type Written = Uint8Array[];
 
@@ -79,16 +91,62 @@ function mockCharacteristic(
     async startNotifications() {
       return characteristic;
     },
+    emit(bytes: Uint8Array) {
+      const copy = Uint8Array.from(bytes);
+      characteristic.value = new DataView(copy.buffer);
+      for (const listener of characteristic.listeners.get("characteristicvaluechanged") ?? []) {
+        listener({ target: characteristic } as unknown as Event);
+      }
+    },
   };
-  return characteristic as unknown as BluetoothRemoteGATTCharacteristic;
+  return characteristic as unknown as BluetoothRemoteGATTCharacteristic & { emit(bytes: Uint8Array): void };
+}
+
+type PrinterReplies = {
+  shutdown?: Uint8Array | null;
+  battery?: Uint8Array | null;
+  status?: Uint8Array | null;
+  allInfo?: Uint8Array | null;
+  autoReply?: boolean;
+};
+
+function replyFor(command: Uint8Array, replies: PrinterReplies): Uint8Array | null {
+  if (command[0] === 0x10 && command[1] === 0xff && command[2] === 0x13) {
+    return replies.shutdown === undefined ? Uint8Array.of(0x00, 0x1e) : replies.shutdown;
+  }
+  if (command[0] === 0x10 && command[1] === 0xff && command[2] === 0x12) return new TextEncoder().encode("OK");
+  if (command[0] === 0x10 && command[1] === 0xff && command[2] === 0x50 && command[3] === 0xf1) {
+    return replies.battery === undefined ? Uint8Array.of(0x00, 0x5e) : replies.battery;
+  }
+  if (command[0] === 0x10 && command[1] === 0xff && command[2] === 0x40) {
+    return replies.status === undefined ? Uint8Array.of(0x00) : replies.status;
+  }
+  if (command[0] === 0x10 && command[1] === 0xff && command[2] === 0x70) {
+    return replies.allInfo === undefined ? new TextEncoder().encode("FICHERO CRAFTS&CO|4777|V1.0|88") : replies.allInfo;
+  }
+  if (command[0] === 0x10 && command[1] === 0xff && command[2] === 0x84) return new TextEncoder().encode("OK");
+  return null;
 }
 
 function mockPrinter(
   written: Written,
   writes?: { withoutResponse?: WriteImpl; withResponse?: WriteImpl; legacy?: WriteImpl },
+  replies: PrinterReplies = {},
 ) {
-  const write = mockCharacteristic(CHAR_FF02_WRITE, { writeWithoutResponse: true, write: true }, written, writes);
   const notify = mockCharacteristic(CHAR_FF01_NOTIFY, { notify: true }, written);
+  const autoReply = replies.autoReply !== false;
+  const capture: WriteImpl = async (value) => {
+    const bytes = bytesFrom(value);
+    written.push(bytes);
+    if (!autoReply) return;
+    const reply = replyFor(bytes, replies);
+    if (reply) queueMicrotask(() => notify.emit(reply));
+  };
+  const write = mockCharacteristic(CHAR_FF02_WRITE, { writeWithoutResponse: true, write: true }, written, {
+    withoutResponse: writes?.withoutResponse ?? capture,
+    withResponse: writes?.withResponse ?? capture,
+    legacy: writes?.legacy ?? capture,
+  });
   const service = {
     uuid: SERVICE_FF00,
     async getCharacteristic(uuid: string) {
@@ -133,6 +191,9 @@ afterEach(() => {
   resetMiniPrinterForTests();
   localStorage.removeItem(MINI_PRINTER_PAIRED_STORAGE_KEY);
   localStorage.removeItem(MINI_PRINTER_DEVICE_STORAGE_KEY);
+  localStorage.removeItem(MINI_PRINTER_SHUTDOWN_STORAGE_KEY);
+  localStorage.removeItem(MINI_PRINTER_HEALTH_STORAGE_KEY);
+  localStorage.removeItem(MINI_PRINTER_PAPER_STORAGE_KEY);
   vi.unstubAllGlobals();
 });
 
@@ -141,9 +202,11 @@ describe("connectMiniPrinter", () => {
     const written: Written = [];
     const { bluetooth } = mockPrinter(written);
     const sleep = vi.fn(async () => undefined);
-    const session = await connectMiniPrinter({ bluetooth, sleep });
+    const session = await connectMiniPrinter({ bluetooth, sleep, commandTimeoutMs: 40 });
 
     expect(session.name).toBe("FICHERO CRAFTS&CO|4777");
+    expect(recentPrinterMessages()).toEqual(expect.arrayContaining(["Schrijfmodus: writeWithoutResponse"]));
+    written.length = 0;
     await session.queryPrinter();
     expect(written.some((chunk) => chunk[0] === 0x10 && chunk[1] === 0xff && chunk[2] === 0x70)).toBe(true);
     expect(written.some((chunk) => chunk[0] === 0x10 && chunk[1] === 0xff && chunk[2] === 0x40)).toBe(true);
@@ -177,7 +240,6 @@ describe("connectMiniPrinter", () => {
         "Stap: density",
         "Stap: feed/stop",
         "Stap: stop",
-        "Schrijfmodus: writeWithoutResponse",
       ]),
     );
     expect(recentPrinterMessages().some((line) => /^Stap: raster \(\d+ chunks\)$/.test(line))).toBe(true);
@@ -187,7 +249,7 @@ describe("connectMiniPrinter", () => {
     const written: Written = [];
     const { bluetooth } = mockPrinter(written);
     const sleep = vi.fn(async () => undefined);
-    const session = await connectMiniPrinter({ bluetooth, sleep });
+    const session = await connectMiniPrinter({ bluetooth, sleep, commandTimeoutMs: 40 });
     written.length = 0;
     sleep.mockClear();
     const height = 260;
@@ -218,7 +280,7 @@ describe("connectMiniPrinter", () => {
     const written: Written = [];
     const { bluetooth } = mockPrinter(written);
     const sleep = vi.fn(async () => undefined);
-    const session = await connectMiniPrinter({ bluetooth, sleep });
+    const session = await connectMiniPrinter({ bluetooth, sleep, commandTimeoutMs: 40 });
     written.length = 0;
     const raster = { width: 384, height: 1, bytesPerRow: 48, bytes: new Uint8Array(48) };
     await session.printRaster(raster, "aiyin");
@@ -241,7 +303,7 @@ describe("connectMiniPrinter", () => {
     });
     const { bluetooth } = mockPrinter(written, { withoutResponse, withResponse });
     const sleep = vi.fn(async () => undefined);
-    const session = await connectMiniPrinter({ bluetooth, sleep });
+    const session = await connectMiniPrinter({ bluetooth, sleep, commandTimeoutMs: 40 });
     written.length = 0;
     const raster = { width: 384, height: 1, bytesPerRow: 48, bytes: new Uint8Array(48) };
     await session.printRaster(raster, "lujiang");
@@ -260,7 +322,7 @@ describe("connectMiniPrinter", () => {
     const written: Written = [];
     const { bluetooth } = mockPrinter(written);
     const sleep = vi.fn(async () => undefined);
-    const session = await connectMiniPrinter({ bluetooth, sleep });
+    const session = await connectMiniPrinter({ bluetooth, sleep, commandTimeoutMs: 40 });
     written.length = 0;
     await session.feedPaper("lujiang");
     expect(written.map((chunk) => [...chunk])).toEqual([
@@ -277,7 +339,7 @@ describe("connectMiniPrinter", () => {
   it("remembers a successful pairing for later shopping-list prints", async () => {
     const written: Written = [];
     const { bluetooth } = mockPrinter(written);
-    await connectMiniPrinter({ bluetooth, sleep: async () => undefined });
+    await connectMiniPrinter({ bluetooth, sleep: async () => undefined, commandTimeoutMs: 40 });
     expect(hasConnectedMiniPrinter()).toBe(true);
     expect(readPairedPrinter()).toEqual({ id: "printer-1", name: "FICHERO CRAFTS&CO|4777" });
   });
@@ -285,7 +347,7 @@ describe("connectMiniPrinter", () => {
   it("forgets the saved printer and drops the open GATT session", async () => {
     const written: Written = [];
     const { bluetooth, device } = mockPrinter(written);
-    const session = await connectMiniPrinter({ bluetooth, sleep: async () => undefined });
+    const session = await connectMiniPrinter({ bluetooth, sleep: async () => undefined, commandTimeoutMs: 40 });
     expect(session.connected).toBe(true);
     forgetMiniPrinter();
     expect(hasConnectedMiniPrinter()).toBe(false);
@@ -297,10 +359,10 @@ describe("connectMiniPrinter", () => {
   it("reuses the in-memory BluetoothDevice without showing the chooser", async () => {
     const written: Written = [];
     const { bluetooth, device } = mockPrinter(written);
-    const first = await connectMiniPrinter({ bluetooth, sleep: async () => undefined });
+    const first = await connectMiniPrinter({ bluetooth, sleep: async () => undefined, commandTimeoutMs: 40 });
     first.disconnect();
     expect(device.gatt?.connected).toBe(false);
-    const second = await connectMiniPrinter({ bluetooth, sleep: async () => undefined, reconnectTimeoutMs: 50 });
+    const second = await connectMiniPrinter({ bluetooth, sleep: async () => undefined, reconnectTimeoutMs: 50, commandTimeoutMs: 40 });
     expect(second.connected).toBe(true);
     expect(bluetooth.requestDevice).toHaveBeenCalledTimes(1);
   });
@@ -310,7 +372,7 @@ describe("connectMiniPrinter", () => {
     const { bluetooth, device } = mockPrinter(written);
     markMiniPrinterPaired({ id: "printer-1", name: "FICHERO CRAFTS&CO|4777" });
     bluetooth.getDevices = vi.fn(async () => [device]);
-    const session = await connectMiniPrinter({ bluetooth, sleep: async () => undefined, reconnectTimeoutMs: 50 });
+    const session = await connectMiniPrinter({ bluetooth, sleep: async () => undefined, reconnectTimeoutMs: 50, commandTimeoutMs: 40 });
     expect(session.name).toBe("FICHERO CRAFTS&CO|4777");
     expect(bluetooth.getDevices).toHaveBeenCalledTimes(1);
     expect(bluetooth.requestDevice).not.toHaveBeenCalled();
@@ -328,7 +390,7 @@ describe("connectMiniPrinter", () => {
         device.gatt!.connected = true;
         return device.gatt!;
       });
-    const session = await connectMiniPrinter({ bluetooth, sleep: async () => undefined, reconnectTimeoutMs: 50 });
+    const session = await connectMiniPrinter({ bluetooth, sleep: async () => undefined, reconnectTimeoutMs: 50, commandTimeoutMs: 40 });
     expect(session.connected).toBe(true);
     expect(bluetooth.requestDevice).toHaveBeenCalledTimes(1);
   });
@@ -374,7 +436,7 @@ describe("print job wake lock", () => {
   it("acquires and releases a screen wake lock around a test print", async () => {
     const written: Written = [];
     const { bluetooth } = mockPrinter(written);
-    const session = await connectMiniPrinter({ bluetooth, sleep: async () => undefined });
+    const session = await connectMiniPrinter({ bluetooth, sleep: async () => undefined, commandTimeoutMs: 40 });
     const { sentinel, request } = stubWakeLock();
     const printCanvas = vi.spyOn(session, "printCanvas").mockResolvedValue(undefined);
     const createElement = document.createElement.bind(document);
@@ -440,5 +502,179 @@ describe("print job wake lock", () => {
         { bluetooth, protocol: "lujiang" },
       ),
     ).rejects.toMatchObject({ name: "NotFoundError" });
+  });
+});
+
+describe("auto-shutdown, battery, status, and paper type", () => {
+  it("sets 30 minutes once on first pair and keeps the proven print frames free of config commands", async () => {
+    const written: Written = [];
+    const { bluetooth } = mockPrinter(written);
+    const sleep = vi.fn(async () => undefined);
+    const session = await connectMiniPrinter({ bluetooth, sleep, commandTimeoutMs: 40 });
+    expect(written.some((chunk) => [...chunk].join(",") === [0x10, 0xff, 0x12, 0x00, 0x1e].join(","))).toBe(true);
+    expect(hasShutdownPreference(session)).toBe(true);
+    expect(readSavedShutdownMinutes(session)).toBe(30);
+
+    written.length = 0;
+    const raster = { width: 384, height: 2, bytesPerRow: 48, bytes: new Uint8Array(96) };
+    await session.printRaster(raster, "lujiang");
+    expect([...written[0]!]).toEqual([0x10, 0xff, 0xf1, 0x03]);
+    expect([...written.at(-1)!]).toEqual([0x10, 0xff, 0xf1, 0x45]);
+    expect(written.some((chunk) => chunk[0] === 0x10 && chunk[1] === 0xff && (chunk[2] === 0x12 || chunk[2] === 0x13 || chunk[2] === 0x84))).toBe(
+      false,
+    );
+  });
+
+  it("does not overwrite a manual shutdown choice on a later connect", async () => {
+    const written: Written = [];
+    const { bluetooth } = mockPrinter(written, undefined, { shutdown: Uint8Array.of(0x00, 0x14) });
+    const sleep = vi.fn(async () => undefined);
+    const session = await connectMiniPrinter({ bluetooth, sleep, commandTimeoutMs: 40 });
+    await setMiniPrinterShutdownMinutes(20, { bluetooth, sleep, commandTimeoutMs: 40 });
+    expect(readSavedShutdownMinutes(session)).toBe(20);
+    session.disconnect();
+    written.length = 0;
+    await connectMiniPrinter({ bluetooth, sleep, commandTimeoutMs: 40, reconnectTimeoutMs: 50 });
+    expect(written.some((chunk) => chunk[0] === 0x10 && chunk[1] === 0xff && chunk[2] === 0x12 && chunk[4] === 0x1e)).toBe(false);
+    expect(readSavedShutdownMinutes()).toBe(20);
+  });
+
+  it("applies the 30-minute default after the first print if pairing skipped it", async () => {
+    const written: Written = [];
+    const { bluetooth } = mockPrinter(written);
+    const sleep = vi.fn(async () => undefined);
+    const session = await connectMiniPrinter({ bluetooth, sleep, commandTimeoutMs: 40 });
+    saveShutdownPreference(session, null, false);
+    written.length = 0;
+    const printCanvas = vi.spyOn(session, "printCanvas").mockResolvedValue(undefined);
+    const createElement = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation((tagName: string, options?: ElementCreationOptions) => {
+      if (tagName !== "canvas") return createElement(tagName, options);
+      return {
+        width: 0,
+        height: 0,
+        getContext: () => ({
+          fillStyle: "",
+          strokeStyle: "",
+          lineWidth: 1,
+          font: "",
+          textAlign: "left",
+          textBaseline: "alphabetic",
+          fillRect() {},
+          strokeRect() {},
+          beginPath() {},
+          moveTo() {},
+          lineTo() {},
+          stroke() {},
+          save() {},
+          restore() {},
+          setLineDash() {},
+          fillText() {},
+        }),
+      } as unknown as HTMLCanvasElement;
+    });
+    await printTestReceipt(session, "lujiang");
+    expect(printCanvas).toHaveBeenCalledTimes(1);
+    expect(written.some((chunk) => [...chunk].join(",") === [0x10, 0xff, 0x12, 0x00, 0x1e].join(","))).toBe(true);
+    vi.restoreAllMocks();
+  });
+
+  it("clears shutdown, health, and paper type when the printer is forgotten", async () => {
+    const written: Written = [];
+    const { bluetooth } = mockPrinter(written);
+    await connectMiniPrinter({ bluetooth, sleep: async () => undefined, commandTimeoutMs: 40 });
+    await refreshMiniPrinterParentState();
+    await setMiniPrinterPaperType("labels", { bluetooth, sleep: async () => undefined, commandTimeoutMs: 40 });
+    expect(readSavedPaperType()).toBe("labels");
+    forgetMiniPrinter();
+    expect(hasConnectedMiniPrinter()).toBe(false);
+    expect(hasShutdownPreference()).toBe(false);
+    expect(readSavedShutdownMinutes()).toBeNull();
+    expect(readSavedPaperType()).toBe("continuous");
+    expect(readMiniPrinterParentSnapshot().batteryPercent).toBeNull();
+  });
+
+  it("reads battery and status for the parent card", async () => {
+    const written: Written = [];
+    const { bluetooth } = mockPrinter(written, undefined, { battery: Uint8Array.of(0x00, 0x5e), status: Uint8Array.of(0x04) });
+    await connectMiniPrinter({ bluetooth, sleep: async () => undefined, commandTimeoutMs: 40 });
+    const snapshot = await refreshMiniPrinterParentState();
+    expect(snapshot.batteryPercent).toBe(94);
+    expect(snapshot.warnings).toContain("Het papier is op");
+  });
+
+  it("aborts a print when 10 FF 40 reports an open cover, empty paper, or overheating", async () => {
+    const written: Written = [];
+    const { bluetooth } = mockPrinter(written, undefined, { status: Uint8Array.of(0x02) });
+    const session = await connectMiniPrinter({ bluetooth, sleep: async () => undefined, commandTimeoutMs: 40 });
+    const printCanvas = vi.spyOn(session, "printCanvas").mockResolvedValue(undefined);
+    await expect(printTestReceipt(session, "lujiang")).rejects.toThrow("Klep van de printer staat open");
+    expect(printCanvas).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it("still prints when the status query stays silent", async () => {
+    const written: Written = [];
+    const { bluetooth } = mockPrinter(written, undefined, { status: null });
+    const session = await connectMiniPrinter({ bluetooth, sleep: async () => undefined, commandTimeoutMs: 25 });
+    const printCanvas = vi.spyOn(session, "printCanvas").mockResolvedValue(undefined);
+    const createElement = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation((tagName: string, options?: ElementCreationOptions) => {
+      if (tagName !== "canvas") return createElement(tagName, options);
+      return {
+        width: 0,
+        height: 0,
+        getContext: () => ({
+          fillStyle: "",
+          strokeStyle: "",
+          lineWidth: 1,
+          font: "",
+          textAlign: "left",
+          textBaseline: "alphabetic",
+          fillRect() {},
+          strokeRect() {},
+          beginPath() {},
+          moveTo() {},
+          lineTo() {},
+          stroke() {},
+          save() {},
+          restore() {},
+          setLineDash() {},
+          fillText() {},
+        }),
+      } as unknown as HTMLCanvasElement;
+    });
+    await printTestReceipt(session, "lujiang");
+    expect(printCanvas).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
+  it("sends 10 FF 84 00 when the parent picks pre-cut labels", async () => {
+    const written: Written = [];
+    const { bluetooth } = mockPrinter(written);
+    await connectMiniPrinter({ bluetooth, sleep: async () => undefined, commandTimeoutMs: 40 });
+    written.length = 0;
+    await setMiniPrinterPaperType("labels", { bluetooth, sleep: async () => undefined, commandTimeoutMs: 40 });
+    expect(written.some((chunk) => [...chunk].join(",") === [0x10, 0xff, 0x84, 0x00].join(","))).toBe(true);
+    expect(readSavedPaperType()).toBe("labels");
+  });
+
+  it("keeps pairing alive when shutdown writes fail", async () => {
+    const written: Written = [];
+    const withoutResponse = vi.fn(async (value: BufferSource) => {
+      const bytes = bytesFrom(value);
+      written.push(bytes);
+      if (bytes[0] === 0x10 && bytes[1] === 0xff && bytes[2] === 0x12) {
+        throw new DOMException("GATT Server is disconnected.", "NetworkError");
+      }
+    });
+    const { bluetooth } = mockPrinter(written, { withoutResponse, withResponse: withoutResponse, legacy: withoutResponse });
+    const session = await connectMiniPrinter({
+      bluetooth,
+      sleep: async () => undefined,
+      commandTimeoutMs: 25,
+    });
+    expect(session.connected).toBe(true);
+    expect(hasConnectedMiniPrinter()).toBe(true);
   });
 });
