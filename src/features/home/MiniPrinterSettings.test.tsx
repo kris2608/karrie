@@ -7,11 +7,9 @@ import {
   MINI_PRINTER_HEALTH_STORAGE_KEY,
   MINI_PRINTER_PAIRED_STORAGE_KEY,
   MINI_PRINTER_PAPER_STORAGE_KEY,
-  MINI_PRINTER_SHUTDOWN_STORAGE_KEY,
   readMiniPrinterParentSnapshot,
   savePaperType,
   savePrinterHealth,
-  saveShutdownPreference,
 } from "../../services/miniPrinter";
 import { describePrinterSetupError, MiniPrinterSettings } from "./MiniPrinterSettings";
 
@@ -19,7 +17,6 @@ const connectMiniPrinter = vi.fn();
 const currentMiniPrinter = vi.fn(() => null);
 const printTestReceipt = vi.fn();
 const refreshMiniPrinterParentState = vi.fn();
-const setMiniPrinterShutdownMinutes = vi.fn();
 const setMiniPrinterPaperType = vi.fn();
 const isWebBluetoothSupported = vi.fn(() => true);
 const isSecureBluetoothContext = vi.fn(() => true);
@@ -32,7 +29,6 @@ vi.mock("../../services/miniPrinter", async () => {
     currentMiniPrinter: () => currentMiniPrinter(),
     printTestReceipt: (...args: unknown[]) => printTestReceipt(...args),
     refreshMiniPrinterParentState: (...args: unknown[]) => refreshMiniPrinterParentState(...args),
-    setMiniPrinterShutdownMinutes: (...args: unknown[]) => setMiniPrinterShutdownMinutes(...args),
     setMiniPrinterPaperType: (...args: unknown[]) => setMiniPrinterPaperType(...args),
     isWebBluetoothSupported: () => isWebBluetoothSupported(),
     isSecureBluetoothContext: () => isSecureBluetoothContext(),
@@ -60,7 +56,7 @@ afterEach(() => {
   cleanup();
   localStorage.removeItem(MINI_PRINTER_PAIRED_STORAGE_KEY);
   localStorage.removeItem(MINI_PRINTER_DEVICE_STORAGE_KEY);
-  localStorage.removeItem(MINI_PRINTER_SHUTDOWN_STORAGE_KEY);
+  localStorage.removeItem("karrie_mini_printer_shutdown");
   localStorage.removeItem(MINI_PRINTER_HEALTH_STORAGE_KEY);
   localStorage.removeItem(MINI_PRINTER_PAPER_STORAGE_KEY);
   connectMiniPrinter.mockReset();
@@ -68,7 +64,6 @@ afterEach(() => {
   currentMiniPrinter.mockReturnValue(null);
   printTestReceipt.mockReset();
   refreshMiniPrinterParentState.mockReset();
-  setMiniPrinterShutdownMinutes.mockReset();
   setMiniPrinterPaperType.mockReset();
   isWebBluetoothSupported.mockReset();
   isWebBluetoothSupported.mockReturnValue(true);
@@ -115,6 +110,7 @@ describe("MiniPrinterSettings", () => {
     await waitFor(() => expect(screen.getByTestId("mini-printer-paired").textContent).toMatch(/Gekoppeld/));
     expect(connectMiniPrinter).toHaveBeenCalledTimes(1);
     expect(printTestReceipt).not.toHaveBeenCalled();
+    expect(refreshMiniPrinterParentState).toHaveBeenCalled();
     expect(screen.getByTestId("mini-printer-paired").textContent).toContain("FICHERO CRAFTS&CO 4777");
     expect(screen.getByText(/naast Delen/)).toBeTruthy();
     expect(screen.getByTestId("mini-printer-print").textContent).toBe("Testprint");
@@ -124,15 +120,12 @@ describe("MiniPrinterSettings", () => {
 
   it("opens already paired from the remembered printer name", () => {
     markMiniPrinterPaired({ id: "p1", name: "Zakprinter" });
-    saveShutdownPreference({ id: "p1", name: "Zakprinter" }, 30, true);
     savePrinterHealth({ batteryPercent: 94, statusByte: 0 });
     render(<MiniPrinterSettings />);
     expect(screen.getByTestId("mini-printer-paired").textContent).toContain("Zakprinter");
     expect(screen.getByTestId("mini-printer-battery").textContent).toBe("94%");
-    expect(screen.getByTestId("mini-printer-shutdown").textContent).toContain("Uitschakeltijd");
-    expect(screen.getByTestId("mini-printer-shutdown").textContent).toContain("30 min");
-    expect(screen.getByTestId("mini-printer-shutdown-10").textContent).toBe("10 min");
-    expect(screen.getByTestId("mini-printer-shutdown-30").getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByTestId("mini-printer-shutdown")).toBeNull();
+    expect(screen.queryByText("Uitschakeltijd")).toBeNull();
     expect(screen.getByTestId("mini-printer-paper-continuous").textContent).toBe("Doorlopend");
     expect(screen.getByTestId("mini-printer-paper-labels").textContent).toBe("Stickers / labels");
     expect(screen.queryByTestId("mini-printer-pair")).toBeNull();
@@ -148,60 +141,35 @@ describe("MiniPrinterSettings", () => {
     expect(screen.getByTestId("mini-printer-battery").textContent).toBe("12%");
   });
 
-  it("lets a parent pick a shutdown time and paper type", async () => {
+  it("lets a parent pick a paper type without opening Bluetooth", async () => {
     const session = printerSession("Zakprinter");
     markMiniPrinterPaired({ id: "p1", name: "Zakprinter" });
     currentMiniPrinter.mockReturnValue(session);
-    saveShutdownPreference({ id: "p1", name: "Zakprinter" }, 30, true);
-    setMiniPrinterShutdownMinutes.mockResolvedValue({
-      shutdownMinutes: 20,
-      batteryPercent: 94,
-      statusByte: 0,
-      warnings: [],
-      charging: false,
-      paperType: "continuous",
-    });
-    setMiniPrinterPaperType.mockResolvedValue({
-      shutdownMinutes: 20,
-      batteryPercent: 94,
-      statusByte: 0,
-      warnings: [],
-      charging: false,
-      paperType: "labels",
-    });
-    render(<MiniPrinterSettings />);
-    fireEvent.click(screen.getByTestId("mini-printer-shutdown-20"));
-    await waitFor(() => expect(screen.getByTestId("mini-printer-status").textContent).toBe("Uitschakeltijd: 20 min."));
-    expect(setMiniPrinterShutdownMinutes).toHaveBeenCalledWith(20);
-    fireEvent.click(screen.getByTestId("mini-printer-paper-labels"));
-    await waitFor(() => expect(screen.getByTestId("mini-printer-status").textContent).toBe("Papiertype: stickers / labels."));
-    expect(setMiniPrinterPaperType).toHaveBeenCalledWith("labels");
-  });
-
-  it("saves shutdown and paper type locally when the printer is not connected", async () => {
-    markMiniPrinterPaired({ id: "p1", name: "Zakprinter" });
-    saveShutdownPreference({ id: "p1", name: "Zakprinter" }, 30, true);
-    setMiniPrinterShutdownMinutes.mockImplementation(async (minutes: number) => {
-      saveShutdownPreference({ id: "p1", name: "Zakprinter" }, minutes, true);
-      return readMiniPrinterParentSnapshot();
-    });
     setMiniPrinterPaperType.mockImplementation(async (paperType: "continuous" | "labels") => {
       savePaperType(paperType);
       return readMiniPrinterParentSnapshot();
     });
     render(<MiniPrinterSettings />);
-    fireEvent.click(screen.getByTestId("mini-printer-shutdown-20"));
-    await waitFor(() =>
-      expect(screen.getByTestId("mini-printer-status").textContent).toBe("Opgeslagen · wordt ingesteld bij de volgende print"),
-    );
-    expect(setMiniPrinterShutdownMinutes).toHaveBeenCalledWith(20);
+    await waitFor(() => expect(refreshMiniPrinterParentState).toHaveBeenCalled());
+    fireEvent.click(screen.getByTestId("mini-printer-paper-labels"));
+    await waitFor(() => expect(screen.getByTestId("mini-printer-paper-labels").getAttribute("aria-checked")).toBe("true"));
+    expect(screen.getByTestId("mini-printer-status").textContent).toBe("Papiertype: stickers / labels.");
+    expect(setMiniPrinterPaperType).toHaveBeenCalledWith("labels");
     expect(connectMiniPrinter).not.toHaveBeenCalled();
-    expect(screen.getByTestId("mini-printer-shutdown-20").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("saves paper type locally when the printer is not connected", async () => {
+    markMiniPrinterPaired({ id: "p1", name: "Zakprinter" });
+    setMiniPrinterPaperType.mockImplementation(async (paperType: "continuous" | "labels") => {
+      savePaperType(paperType);
+      return readMiniPrinterParentSnapshot();
+    });
+    render(<MiniPrinterSettings />);
     fireEvent.click(screen.getByTestId("mini-printer-paper-labels"));
     await waitFor(() => expect(screen.getByTestId("mini-printer-paper-labels").getAttribute("aria-checked")).toBe("true"));
     expect(setMiniPrinterPaperType).toHaveBeenCalledWith("labels");
     expect(connectMiniPrinter).not.toHaveBeenCalled();
-    expect(screen.getByTestId("mini-printer-status").textContent).toBe("Opgeslagen · wordt ingesteld bij de volgende print");
+    expect(screen.getByTestId("mini-printer-status").textContent).toBe("Papiertype: stickers / labels.");
   });
 
   it("sends a test print from the paired state", async () => {
@@ -222,14 +190,13 @@ describe("MiniPrinterSettings", () => {
     markMiniPrinterPaired({ id: session.id, name: session.name });
     currentMiniPrinter.mockReturnValue(session);
     render(<MiniPrinterSettings />);
-    saveShutdownPreference({ id: session.id, name: session.name }, 30, true);
     savePaperType("labels");
     fireEvent.click(screen.getByTestId("mini-printer-forget"));
     expect(screen.getByTestId("mini-printer-pair").textContent).toBe("Printer koppelen");
     expect(screen.queryByTestId("mini-printer-paired")).toBeNull();
     expect(localStorage.getItem(MINI_PRINTER_PAIRED_STORAGE_KEY)).toBeNull();
     expect(localStorage.getItem(MINI_PRINTER_DEVICE_STORAGE_KEY)).toBeNull();
-    expect(localStorage.getItem(MINI_PRINTER_SHUTDOWN_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem("karrie_mini_printer_shutdown")).toBeNull();
     expect(localStorage.getItem(MINI_PRINTER_PAPER_STORAGE_KEY)).toBeNull();
   });
 

@@ -79,6 +79,20 @@ describe("buildPrintSteps", () => {
     expect(bytesEqual(steps[feedIndex]?.bytes, [0x1b, 0x4a, 0x80])).toBe(true);
   });
 
+  it("keeps the proven continuous Lujiang feed and uses GS FF for stickers / labels", () => {
+    const continuous = buildPrintSteps(blankRaster(2), 2, "lujiang", "continuous");
+    expect(bytesEqual(continuous.find((item) => item.id === "feed")?.bytes, [0x1b, 0x4a, 0x80])).toBe(true);
+    expect(continuous.some((item) => item.bytes[0] === 0x1d && item.bytes[1] === 0x0c)).toBe(false);
+    expect(continuous.some((item) => item.bytes[0] === 0x10 && item.bytes[1] === 0xff && item.bytes[2] === 0x84)).toBe(false);
+
+    const labels = buildPrintSteps(blankRaster(2), 2, "lujiang", "labels");
+    expect(labels.map((item) => item.id)).toEqual(["enable", "wake", "density", "raster", "feed", "stop"]);
+    expect(bytesEqual(labels.find((item) => item.id === "feed")?.bytes, [0x1d, 0x0c])).toBe(true);
+    expect(labels.some((item) => isEscJ(item.bytes))).toBe(false);
+    expect(labels.some((item) => item.bytes[0] === 0x10 && item.bytes[1] === 0xff && item.bytes[2] === 0x84)).toBe(false);
+    expect(bytesEqual(labels.at(-1)?.bytes, [0x10, 0xff, 0xf1, 0x45])).toBe(true);
+  });
+
   it("sends the AiYin FE01 sequence as separate frames including continuous paper", () => {
     const steps = buildPrintSteps(blankRaster(2), 2, "aiyin");
     expect(steps.map((item) => item.id)).toEqual(["density", "paper", "wake", "enable", "raster", "feed", "feed", "stop"]);

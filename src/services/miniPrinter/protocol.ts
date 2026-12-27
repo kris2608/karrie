@@ -12,6 +12,7 @@ import {
   CMD_WAKE,
   PRINTER_BYTES_PER_ROW,
 } from "./constants";
+import type { MiniPrinterPaperType } from "./paperType";
 
 export type PrinterProtocol = "lujiang" | "aiyin";
 
@@ -61,8 +62,15 @@ function rasterStep(raster: Uint8Array, height: number): PrintStep {
 /**
  * Crafts & Co. / DP-L1S continuous sequence as separate BLE frames.
  * Lujiang F103 skips `10 FF 84` (label-gap paper select). AiYin FE01 keeps it.
+ * Continuous Lujiang rolls keep the proven `ESC J 128` tear feed; stickers / labels
+ * replace that trailing feed with `GS FF` so the printer advances to the next gap.
  */
-export function buildPrintSteps(raster: Uint8Array, height: number, protocol: PrinterProtocol): PrintStep[] {
+export function buildPrintSteps(
+  raster: Uint8Array,
+  height: number,
+  protocol: PrinterProtocol,
+  paperType: MiniPrinterPaperType = "continuous",
+): PrintStep[] {
   const rasterFrame = rasterStep(raster, height);
   if (protocol === "aiyin") {
     return [
@@ -76,12 +84,13 @@ export function buildPrintSteps(raster: Uint8Array, height: number, protocol: Pr
       step("stop", "Stap: stop", CMD_STOP_AIYIN),
     ];
   }
+  const labels = paperType === "labels";
   return [
     step("enable", "Stap: enable", CMD_ENABLE_LUJIANG),
     step("wake", "Stap: wake", CMD_WAKE),
     step("density", "Stap: density", CMD_DENSITY_MEDIUM),
     rasterFrame,
-    step("feed", "Stap: feed/stop", CMD_FEED_RECEIPT),
+    step("feed", labels ? "Stap: form feed" : "Stap: feed/stop", labels ? CMD_FORM_FEED : CMD_FEED_RECEIPT),
     step("stop", "Stap: stop", CMD_STOP_LUJIANG),
   ];
 }

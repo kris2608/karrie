@@ -1,6 +1,8 @@
 import { MINI_PRINTER_PAPER_STORAGE_KEY } from "./paperType";
 import { MINI_PRINTER_HEALTH_STORAGE_KEY } from "./printerStatus";
-import { MINI_PRINTER_SHUTDOWN_STORAGE_KEY } from "./shutdown";
+
+/** Leftover key from the removed Uitschakeltijd control. */
+const MINI_PRINTER_SHUTDOWN_STORAGE_KEY = "karrie_mini_printer_shutdown";
 
 export const MINI_PRINTER_PAIRED_STORAGE_KEY = "karrie_mini_printer_paired";
 export const MINI_PRINTER_DEVICE_STORAGE_KEY = "karrie_mini_printer_device";

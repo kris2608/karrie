@@ -24,9 +24,7 @@ export {
   refreshMiniPrinterParentState,
   resetMiniPrinterForTests,
   setMiniPrinterPaperType,
-  setMiniPrinterShutdownMinutes,
   PRINTER_COMMAND_TIMEOUT_MS,
-  PRINTER_POST_PRINT_SETTLE_MS,
   PRINTER_COMMAND_SETTLE_MS,
   PRINTER_ALL_INFO_IDLE_MS,
   type MiniPrinterParentSnapshot,
@@ -36,7 +34,6 @@ export {
   type PrintShoppingListOptions,
 } from "./client";
 export {
-  encodePaperTypeCommand,
   readSavedPaperType,
   savePaperType,
   clearPaperType,
@@ -59,17 +56,6 @@ export {
   PRINTER_WARNING_OVERHEAT,
   MINI_PRINTER_HEALTH_STORAGE_KEY,
 } from "./printerStatus";
-export {
-  encodeShutdownCommand,
-  parseShutdownMinutes,
-  readSavedShutdownMinutes,
-  hasShutdownPreference,
-  saveShutdownPreference,
-  clearShutdownPreference,
-  DEFAULT_SHUTDOWN_MINUTES,
-  SHUTDOWN_PILL_MINUTES,
-  MINI_PRINTER_SHUTDOWN_STORAGE_KEY,
-} from "./shutdown";
 export { formatPrinterPayload, describeStatusByte } from "./notify";
 export {
   buildFeedSteps,
