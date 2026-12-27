@@ -101,6 +101,33 @@ let lastDevice: BluetoothDevice | null = null;
 let pendingNotify: ((bytes: Uint8Array | null) => void) | null = null;
 let commandTimeoutMs = PRINTER_COMMAND_TIMEOUT_MS;
 let activeSleep: (ms: number) => Promise<void> = defaultSleep;
+let printInFlight = false;
+let printInFlightDepth = 0;
+
+function beginPrintInFlight(): void {
+  printInFlightDepth += 1;
+  printInFlight = true;
+}
+
+function endPrintInFlight(): void {
+  if (printInFlightDepth > 0) printInFlightDepth -= 1;
+  printInFlight = printInFlightDepth > 0;
+}
+
+function clearPrintInFlight(): void {
+  printInFlightDepth = 0;
+  printInFlight = false;
+}
+
+async function withPrintInFlight<T>(run: () => Promise<T>): Promise<T> {
+  beginPrintInFlight();
+  try {
+    return await run();
+  } finally {
+    endPrintInFlight();
+  }
+}
+
 const notifyLog: string[] = [];
 const NOTIFY_LOG_LIMIT = 40;
 
@@ -464,22 +491,26 @@ function createSession(
       return recentPrinterMessages();
     },
     async printRaster(raster, protocol, onProgress) {
-      await writeSteps(
-        write,
-        buildPrintSteps(raster.bytes, raster.height, protocol, readSavedPaperType()),
-        sleep,
-        writeState,
-        onNotify,
-        onProgress,
-      );
-      await sleep(280);
+      await withPrintInFlight(async () => {
+        await writeSteps(
+          write,
+          buildPrintSteps(raster.bytes, raster.height, protocol, readSavedPaperType()),
+          sleep,
+          writeState,
+          onNotify,
+          onProgress,
+        );
+        await sleep(280);
+      });
     },
     async printCanvas(canvas, protocol, onProgress) {
       await session.printRaster(canvasToPrinterRaster(canvas), protocol, onProgress);
     },
     async feedPaper(protocol) {
-      await writeSteps(write, buildFeedSteps(protocol), sleep, writeState, onNotify);
-      await sleep(280);
+      await withPrintInFlight(async () => {
+        await writeSteps(write, buildFeedSteps(protocol), sleep, writeState, onNotify);
+        await sleep(280);
+      });
     },
     async readBatteryPercent() {
       try {
@@ -603,6 +634,7 @@ export function readMiniPrinterParentSnapshot(): MiniPrinterParentSnapshot {
 
 /** Read live battery and status after a Voor ouders connection. Never used during print jobs. */
 export async function refreshMiniPrinterParentState(): Promise<MiniPrinterParentSnapshot> {
+  if (printInFlight) return readMiniPrinterParentSnapshot();
   const session = currentMiniPrinter();
   if (!session || typeof session.readBatteryPercent !== "function") return readMiniPrinterParentSnapshot();
   try {
@@ -679,16 +711,20 @@ export async function printTestReceipt(
   onProgress?: (progress: PrintProgress) => void,
   now = new Date(),
 ): Promise<void> {
-  await withPrintScreenWakeLock(async () => {
-    const canvas = await renderTestReceiptCanvas(now);
-    await session.printCanvas(canvas, protocol, onProgress);
+  await withPrintInFlight(async () => {
+    await withPrintScreenWakeLock(async () => {
+      const canvas = await renderTestReceiptCanvas(now);
+      await session.printCanvas(canvas, protocol, onProgress);
+    });
+    markMiniPrinterPaired({ id: session.id, name: session.name });
   });
-  markMiniPrinterPaired({ id: session.id, name: session.name });
 }
 
 export async function feedTestPaper(session: MiniPrinterSession, protocol: PrinterProtocol): Promise<void> {
-  await session.feedPaper(protocol);
-  markMiniPrinterPaired({ id: session.id, name: session.name });
+  await withPrintInFlight(async () => {
+    await session.feedPaper(protocol);
+    markMiniPrinterPaired({ id: session.id, name: session.name });
+  });
 }
 
 export type PrintShoppingListOptions = {
@@ -713,33 +749,35 @@ export async function printShoppingList(
   adventure: Pick<Adventure, "name" | "store" | "retailer" | "items" | "categoryOrder">,
   options: PrintShoppingListOptions = {},
 ): Promise<void> {
-  await withPrintScreenWakeLock(async () => {
-    const protocol = options.protocol ?? readSavedPrinterProtocol();
-    const onProgress = options.onProgress;
-    reportJobProgress(onProgress, "connecting", 0);
+  await withPrintInFlight(async () => {
+    await withPrintScreenWakeLock(async () => {
+      const protocol = options.protocol ?? readSavedPrinterProtocol();
+      const onProgress = options.onProgress;
+      reportJobProgress(onProgress, "connecting", 0);
 
-    let session = currentMiniPrinter();
-    if (!session) {
-      session = await connectMiniPrinter({
-        bluetooth: options.bluetooth,
-        sleep: options.sleep,
+      let session = currentMiniPrinter();
+      if (!session) {
+        session = await connectMiniPrinter({
+          bluetooth: options.bluetooth,
+          sleep: options.sleep,
+        });
+      }
+
+      reportJobProgress(onProgress, "printing", 4);
+      const input: ShoppingReceiptInput = {
+        title: shoppingListPrintTitle(adventure),
+        store: shoppingListPrintStore(adventure),
+        items: shoppingReceiptItemsFromAdventure(adventure, options.offers),
+        now: options.now,
+      };
+      const canvas = await renderShoppingListReceiptCanvas(input);
+      await session.printCanvas(canvas, protocol, ({ sent, total }) => {
+        const ratio = total === 0 ? 1 : sent / total;
+        reportJobProgress(onProgress, "printing", 4 + ratio * 95);
       });
-    }
-
-    reportJobProgress(onProgress, "printing", 4);
-    const input: ShoppingReceiptInput = {
-      title: shoppingListPrintTitle(adventure),
-      store: shoppingListPrintStore(adventure),
-      items: shoppingReceiptItemsFromAdventure(adventure, options.offers),
-      now: options.now,
-    };
-    const canvas = await renderShoppingListReceiptCanvas(input);
-    await session.printCanvas(canvas, protocol, ({ sent, total }) => {
-      const ratio = total === 0 ? 1 : sent / total;
-      reportJobProgress(onProgress, "printing", 4 + ratio * 95);
+      markMiniPrinterPaired({ id: session.id, name: session.name });
+      reportJobProgress(onProgress, "done", 100);
     });
-    markMiniPrinterPaired({ id: session.id, name: session.name });
-    reportJobProgress(onProgress, "done", 100);
   });
 }
 
@@ -760,6 +798,7 @@ function dropPrinterLink(): void {
   lastDevice = null;
   settlePendingNotify(null);
   notifyLog.length = 0;
+  clearPrintInFlight();
 }
 
 /** Disconnect GATT if it is open and forget the saved printer so lists hide the print icon. */

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PressButton } from "../../components/ui/PressButton";
 import {
   connectMiniPrinter,
@@ -92,9 +92,11 @@ export function MiniPrinterSettings() {
   const [status, setStatus] = useState<string | null>(null);
 
   const busy = state === "connecting" || state === "printing";
+  const readLiveParentOnMount = useRef(false);
 
   function rememberPaired(printer: MiniPrinterSession): void {
-    setPaired({ name: printerLabel(printer.name) });
+    const nextName = printerLabel(printer.name);
+    setPaired((prev) => (prev?.name === nextName ? prev : { name: nextName }));
   }
 
   async function syncParentState(live: boolean): Promise<void> {
@@ -102,8 +104,11 @@ export function MiniPrinterSettings() {
   }
 
   useEffect(() => {
+    if (readLiveParentOnMount.current) return;
+    readLiveParentOnMount.current = true;
     if (!paired || unsupported) return;
-    void syncParentState(Boolean(currentMiniPrinter()));
+    if (!currentMiniPrinter()) return;
+    void syncParentState(true);
   }, [paired, unsupported]);
 
   async function pairPrinter(): Promise<void> {
@@ -130,14 +135,16 @@ export function MiniPrinterSettings() {
     try {
       const printer = await ensurePrinter();
       rememberPaired(printer);
+      setParent(readMiniPrinterParentSnapshot());
       setState("printing");
       setStatus("Bezig met printen…");
       await printTestReceipt(printer, readSavedPrinterProtocol());
+      await syncParentState(true);
       setState("success");
       setStatus("Testprint verstuurd.");
     } catch (error) {
       setPaired(readPairedView());
-      await syncParentState(Boolean(currentMiniPrinter()));
+      setParent(readMiniPrinterParentSnapshot());
       setState("error");
       setStatus(describePrinterSetupError(error));
     }

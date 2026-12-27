@@ -185,6 +185,37 @@ describe("MiniPrinterSettings", () => {
     expect(connectMiniPrinter).not.toHaveBeenCalled();
   });
 
+  it("does not refresh parent BLE state while a reconnecting test print is in flight", async () => {
+    const session = printerSession();
+    markMiniPrinterPaired({ id: session.id, name: session.name });
+    currentMiniPrinter.mockReturnValue(null);
+    connectMiniPrinter.mockImplementation(async () => {
+      markMiniPrinterPaired({ id: session.id, name: session.name });
+      currentMiniPrinter.mockReturnValue(session);
+      return session;
+    });
+
+    let finishPrint: (() => void) | undefined;
+    printTestReceipt.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishPrint = resolve;
+        }),
+    );
+
+    render(<MiniPrinterSettings />);
+    expect(refreshMiniPrinterParentState).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("mini-printer-print"));
+    await waitFor(() => expect(printTestReceipt).toHaveBeenCalledWith(session, "lujiang"));
+    expect(connectMiniPrinter).toHaveBeenCalledTimes(1);
+    expect(refreshMiniPrinterParentState).not.toHaveBeenCalled();
+
+    finishPrint?.();
+    await waitFor(() => expect(screen.getByTestId("mini-printer-status").textContent).toBe("Testprint verstuurd."));
+    expect(refreshMiniPrinterParentState).toHaveBeenCalled();
+  });
+
   it("forgets the printer and returns to the unpaired setting", () => {
     const session = printerSession();
     markMiniPrinterPaired({ id: session.id, name: session.name });

@@ -200,6 +200,7 @@ describe("PhotoFlow shutter barcode safety net", () => {
     );
     await openCamera();
     fireEvent.click(screen.getByTestId("prefetch"));
+    await waitFor(() => expect(lookupBarcode).toHaveBeenCalledWith(CALVE, []));
     fireEvent.click(screen.getByTestId("shutter"));
     expect(recognize).not.toHaveBeenCalled();
     finish(FOUND);
