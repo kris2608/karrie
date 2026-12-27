@@ -145,11 +145,19 @@ describe("connectMiniPrinter", () => {
     expect(written[1]).toHaveLength(12);
     expect([...written[2]!]).toEqual([0x10, 0xff, 0x10, 0x00, 0x01]);
     expect(written.some((chunk) => chunk[0] === 0x10 && chunk[1] === 0xff && chunk[2] === 0x84)).toBe(false);
-    expect(written.some((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a && chunk[2] === 0x68)).toBe(true);
+    expect(written.some((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a && chunk[2] === 0x50)).toBe(true);
+    expect(written.filter((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a)).toHaveLength(1);
     expect([...written.at(-1)!]).toEqual([0x10, 0xff, 0xf1, 0x45]);
     expect(written.every((chunk) => chunk.length <= BLE_CHUNK_SIZE)).toBe(true);
+    expect(BLE_CHUNK_DELAY_MS).toBe(15);
     expect(sleep).toHaveBeenCalledWith(BLE_STEP_DELAY_MS);
     expect(sleep).toHaveBeenCalledWith(BLE_CHUNK_DELAY_MS);
+    const rasterChunks = written.slice(3, -2);
+    const rasterBytes = Uint8Array.from(rasterChunks.flatMap((chunk) => [...chunk]));
+    expect([...rasterBytes.subarray(0, 8)]).toEqual([0x1d, 0x76, 0x30, 0x00, 0x30, 0x00, 0x03, 0x00]);
+    expect(rasterBytes).toHaveLength(8 + 48 * 3);
+    expect(rasterChunks.every((chunk) => chunk.length <= BLE_CHUNK_SIZE)).toBe(true);
+    expect(rasterBytes.some((byte, index) => byte === 0x1b && rasterBytes[index + 1] === 0x4a)).toBe(false);
     expect(recentPrinterMessages()).toEqual(
       expect.arrayContaining([
         "Stap: enable",
@@ -161,6 +169,37 @@ describe("connectMiniPrinter", () => {
       ]),
     );
     expect(recentPrinterMessages().some((line) => /^Stap: raster \(\d+ chunks\)$/.test(line))).toBe(true);
+  });
+
+  it("keeps a tall gapped raster in one GS v 0 and reports progress across 20-byte chunks", async () => {
+    const written: Written = [];
+    const { bluetooth } = mockPrinter(written);
+    const sleep = vi.fn(async () => undefined);
+    const session = await connectMiniPrinter({ bluetooth, sleep });
+    written.length = 0;
+    sleep.mockClear();
+    const height = 260;
+    const bytes = new Uint8Array(48 * height);
+    bytes[10 * 48] = 0x80;
+    bytes[180 * 48] = 0x80;
+    const progress: Array<{ sent: number; total: number }> = [];
+    await session.printRaster({ width: 384, height, bytesPerRow: 48, bytes }, "lujiang", (item) => {
+      progress.push(item);
+    });
+    const rasterChunks = written.slice(3, -2);
+    const rasterBytes = Uint8Array.from(rasterChunks.flatMap((chunk) => [...chunk]));
+    expect([...rasterBytes.subarray(0, 8)]).toEqual([0x1d, 0x76, 0x30, 0x00, 0x30, 0x00, height & 0xff, (height >> 8) & 0xff]);
+    expect(rasterBytes).toHaveLength(8 + bytes.length);
+    expect(written.filter((chunk) => chunk[0] === 0x1d && chunk[1] === 0x76)).toHaveLength(1);
+    expect(written.filter((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a)).toHaveLength(1);
+    expect(written.some((chunk) => chunk[0] === 0x1b && chunk[1] === 0x4a && chunk[2] === 0x50)).toBe(true);
+    expect(rasterChunks.length).toBeGreaterThan(1);
+    expect(rasterChunks.every((chunk) => chunk.length <= BLE_CHUNK_SIZE)).toBe(true);
+    expect(progress.length).toBe(written.length);
+    expect(progress.at(-1)).toEqual({ sent: written.length, total: written.length });
+    expect(progress[4]?.sent).toBeGreaterThan(progress[3]?.sent ?? 0);
+    expect(sleep.mock.calls.filter((call) => call[0] === BLE_CHUNK_DELAY_MS).length).toBe(rasterChunks.length - 1);
+    expect(sleep.mock.calls.filter((call) => call[0] === BLE_STEP_DELAY_MS).length).toBe(6);
   });
 
   it("writes the AiYin FE01 frames separately and includes continuous paper select", async () => {

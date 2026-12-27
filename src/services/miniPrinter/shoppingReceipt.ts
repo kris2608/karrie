@@ -15,9 +15,15 @@ export const RECEIPT_CHECKBOX_SIZE = 28;
 export const RECEIPT_ICON_TIMEOUT_MS = 800;
 
 const PAD_X = 16;
-const HEADER_BOTTOM = 96;
-const ROW_GAP = 14;
-const FOOTER_HEIGHT = 56;
+const HEADER_BOTTOM = 80;
+const HEADER_TITLE_Y = 18;
+const HEADER_LIST_Y = 42;
+const HEADER_META_Y = 62;
+const HEADER_RULE_Y = 74;
+const ROW_GAP = 10;
+const ROW_PAD = 8;
+const FOOTER_HEIGHT = 40;
+const FOOTER_TEXT_Y = 18;
 const NAME_SIZE = 23;
 const FONT = "Nunito, 'Trebuchet MS', sans-serif";
 
@@ -153,11 +159,11 @@ export function layoutShoppingReceipt(
     const nameWidth = PRINTER_WIDTH_PX - PAD_X - nameX;
     const lines = wrapReceiptName(item.name, nameWidth, measure);
     const textHeight = lines.length * 26 + (item.quantity > 1 || item.offer ? 18 : 0);
-    const height = Math.max(RECEIPT_ICON_SIZE, RECEIPT_CHECKBOX_SIZE, textHeight) + 12;
+    const height = Math.max(RECEIPT_ICON_SIZE, RECEIPT_CHECKBOX_SIZE, textHeight) + ROW_PAD;
     rows.push({ item, top, height, icon, nameX, nameWidth, lines });
     top += height + ROW_GAP;
   });
-  const footerTop = top + 6;
+  const footerTop = top + 2;
   return {
     width: PRINTER_WIDTH_PX,
     height: footerTop + FOOTER_HEIGHT,
@@ -295,16 +301,16 @@ export function drawShoppingListReceipt(
   ctx.textBaseline = "middle";
 
   ctx.font = `800 28px ${FONT}`;
-  ctx.fillText(SHOPPING_RECEIPT_TITLE, layout.width / 2, 24);
+  ctx.fillText(SHOPPING_RECEIPT_TITLE, layout.width / 2, HEADER_TITLE_Y);
 
   ctx.font = `800 18px ${FONT}`;
-  ctx.fillText(input.title || SHOPPING_RECEIPT_DEFAULT_LIST, layout.width / 2, 50);
+  ctx.fillText(input.title || SHOPPING_RECEIPT_DEFAULT_LIST, layout.width / 2, HEADER_LIST_Y);
 
   const meta = [input.store?.trim(), formatCompactReceiptDate(now)].filter(Boolean).join("  ·  ");
   ctx.font = `700 13px ${FONT}`;
-  ctx.fillText(meta, layout.width / 2, 72);
+  ctx.fillText(meta, layout.width / 2, HEADER_META_Y);
 
-  drawDashedRule(ctx, PAD_X, layout.width - PAD_X, 86);
+  drawDashedRule(ctx, PAD_X, layout.width - PAD_X, HEADER_RULE_Y);
 
   layout.rows.forEach((row, index) => {
     const boxY = row.top + Math.max(0, (row.height - RECEIPT_CHECKBOX_SIZE) / 2);
@@ -342,13 +348,13 @@ export function drawShoppingListReceipt(
     }
   });
 
-  drawStar(ctx, layout.width / 2 - 92, layout.footerTop + 22, 7);
-  drawStar(ctx, layout.width / 2 + 92, layout.footerTop + 22, 7);
+  drawStar(ctx, layout.width / 2 - 92, layout.footerTop + FOOTER_TEXT_Y, 7);
+  drawStar(ctx, layout.width / 2 + 92, layout.footerTop + FOOTER_TEXT_Y, 7);
   ctx.fillStyle = "#000000";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = `800 16px ${FONT}`;
-  ctx.fillText(SHOPPING_RECEIPT_FOOTER, layout.width / 2, layout.footerTop + 22);
+  ctx.fillText(SHOPPING_RECEIPT_FOOTER, layout.width / 2, layout.footerTop + FOOTER_TEXT_Y);
 
   try {
     const pixels = ctx.getImageData(0, 0, layout.width, layout.height);

@@ -80,6 +80,8 @@ describe("shopping receipt layout", () => {
     expect(layout.rows[1]?.lines.length).toBeGreaterThan(1);
     expect(layout.rows[1]?.lines.length).toBeLessThanOrEqual(2);
     expect(layout.height).toBeGreaterThan(layout.footerTop);
+    expect(layout.rows[0]?.top).toBeLessThanOrEqual(80);
+    expect(layout.height).toBeLessThan(360);
   });
 
   it("gives a missing icon the full name width", () => {
