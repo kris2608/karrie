@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { BLE_CHUNK_DELAY_MS, BLE_CHUNK_SIZE, BLE_RASTER_CHUNK_SIZE, PRINTER_BYTES_PER_ROW } from "./constants";
+import {
+  bleChunkDelayMs,
+  BLE_CHUNK_DELAY_MS,
+  BLE_CHUNK_SIZE,
+  BLE_MID_CHUNK_DELAY_MS,
+  BLE_RASTER_CHUNK_DELAY_MS,
+  BLE_RASTER_CHUNK_SIZE,
+  PRINTER_BYTES_PER_ROW,
+} from "./constants";
 import { buildFeedSteps, buildPrintSteps, buildRasterCommand, chunkBytes } from "./protocol";
 
 function blankRaster(height: number): Uint8Array {
@@ -124,6 +132,11 @@ describe("chunkBytes", () => {
     expect(BLE_CHUNK_SIZE).toBe(20);
     expect(BLE_RASTER_CHUNK_SIZE).toBe(96);
     expect(BLE_CHUNK_DELAY_MS).toBe(15);
+    expect(BLE_MID_CHUNK_DELAY_MS).toBe(30);
+    expect(BLE_RASTER_CHUNK_DELAY_MS).toBe(45);
+    expect(bleChunkDelayMs(96)).toBe(45);
+    expect(bleChunkDelayMs(64)).toBe(30);
+    expect(bleChunkDelayMs(20)).toBe(15);
     const data = Uint8Array.from({ length: 50 }, (_, index) => index);
     const chunks = chunkBytes(data);
     expect(chunks).toHaveLength(3);
