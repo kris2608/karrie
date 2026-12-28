@@ -1,5 +1,5 @@
 import {
-  BLE_CHUNK_DELAY_MS,
+  bleChunkDelayMs,
   BLE_CHUNK_SIZE,
   BLE_CHUNK_SIZE_LADDER,
   BLE_RASTER_CHUNK_SIZE,
@@ -343,7 +343,7 @@ async function writeBytes(
     }
     offset = end;
     onProgress?.({ sent: progressOffset + offset, total });
-    if (offset < data.length) await sleep(BLE_CHUNK_DELAY_MS);
+    if (offset < data.length) await sleep(bleChunkDelayMs(chunk.byteLength));
   }
   return data.length;
 }

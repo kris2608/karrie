@@ -7,12 +7,31 @@ export const PRINTER_DPI = 203;
 export const BLE_CHUNK_SIZE = 20;
 /** Two full 48-byte printer rows. Safe starting size for Android Chrome Web Bluetooth MTU. */
 export const BLE_RASTER_CHUNK_SIZE = 96;
+/** Mid-ladder raster write size used after a 96-byte packet is rejected. */
+export const BLE_MID_CHUNK_SIZE = 64;
 /** Adaptive raster write sizes: start fast, step down if the stack rejects an oversized packet. */
-export const BLE_CHUNK_SIZE_LADDER = [BLE_RASTER_CHUNK_SIZE, 64, BLE_CHUNK_SIZE] as const;
-/** Pause between raster chunks. 15 ms is the pacing that printed cleanly on 4777_BLE. */
+export const BLE_CHUNK_SIZE_LADDER = [BLE_RASTER_CHUNK_SIZE, BLE_MID_CHUNK_SIZE, BLE_CHUNK_SIZE] as const;
+/**
+ * Pause after a 20-byte fallback chunk. 20 B / 15 ms (~1.33 KB/s) printed full
+ * shopping lists cleanly on 4777_BLE.
+ */
 export const BLE_CHUNK_DELAY_MS = 15;
+/** Pause after a 64-byte chunk so throughput stays ~2.13 KB/s. */
+export const BLE_MID_CHUNK_DELAY_MS = 30;
+/** Pause after a 96-byte chunk so throughput stays ~2.13 KB/s without overflowing the print buffer. */
+export const BLE_RASTER_CHUNK_DELAY_MS = 45;
 /** Pause between separate control frames (enable, wake, density, feed, stop). */
 export const BLE_STEP_DELAY_MS = 50;
+
+/**
+ * Inter-chunk delay scaled to the active write size. 96 B / 45 ms and 64 B / 30 ms
+ * stay near the proven ~2.1 KB/s LuckPrinter drain rate; 20 B keeps the original 15 ms.
+ */
+export function bleChunkDelayMs(chunkLength: number): number {
+  if (chunkLength >= BLE_RASTER_CHUNK_SIZE) return BLE_RASTER_CHUNK_DELAY_MS;
+  if (chunkLength >= BLE_MID_CHUNK_SIZE) return BLE_MID_CHUNK_DELAY_MS;
+  return BLE_CHUNK_DELAY_MS;
+}
 
 export const SERVICE_FF00 = "0000ff00-0000-1000-8000-00805f9b34fb";
 export const CHAR_FF02_WRITE = "0000ff02-0000-1000-8000-00805f9b34fb";

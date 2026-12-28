@@ -14,8 +14,12 @@ import {
   setMiniPrinterPaperType,
 } from "./client";
 import {
+  bleChunkDelayMs,
   BLE_CHUNK_DELAY_MS,
   BLE_CHUNK_SIZE,
+  BLE_MID_CHUNK_DELAY_MS,
+  BLE_MID_CHUNK_SIZE,
+  BLE_RASTER_CHUNK_DELAY_MS,
   BLE_RASTER_CHUNK_SIZE,
   BLE_STEP_DELAY_MS,
   CHAR_FF01_NOTIFY,
@@ -292,9 +296,11 @@ describe("connectMiniPrinter", () => {
     expect([...written.at(-1)!]).toEqual([0x10, 0xff, 0xf1, 0x45]);
     expect(written.every((chunk) => chunk.length <= BLE_RASTER_CHUNK_SIZE)).toBe(true);
     expect(BLE_CHUNK_DELAY_MS).toBe(15);
+    expect(BLE_RASTER_CHUNK_DELAY_MS).toBe(45);
     expect(BLE_RASTER_CHUNK_SIZE).toBe(96);
+    expect(bleChunkDelayMs(BLE_RASTER_CHUNK_SIZE)).toBe(45);
     expect(sleep).toHaveBeenCalledWith(BLE_STEP_DELAY_MS);
-    expect(sleep).toHaveBeenCalledWith(BLE_CHUNK_DELAY_MS);
+    expect(sleep).toHaveBeenCalledWith(BLE_RASTER_CHUNK_DELAY_MS);
     const rasterChunks = written.slice(3, -2);
     const rasterBytes = Uint8Array.from(rasterChunks.flatMap((chunk) => [...chunk]));
     expect([...rasterBytes.subarray(0, 8)]).toEqual([0x1d, 0x76, 0x30, 0x00, 0x30, 0x00, 0x03, 0x00]);
@@ -344,7 +350,8 @@ describe("connectMiniPrinter", () => {
     expect(progress.at(-1)).toEqual({ sent: totalBytes, total: totalBytes });
     expect(progress[4]?.sent).toBeGreaterThan(progress[3]?.sent ?? 0);
     expect(progress.every((item, index) => index === 0 || item.sent >= (progress[index - 1]?.sent ?? 0))).toBe(true);
-    expect(sleep.mock.calls.filter((call) => call[0] === BLE_CHUNK_DELAY_MS).length).toBe(rasterChunks.length - 1);
+    expect(sleep.mock.calls.filter((call) => call[0] === BLE_RASTER_CHUNK_DELAY_MS).length).toBe(rasterChunks.length - 1);
+    expect(sleep.mock.calls.filter((call) => call[0] === BLE_CHUNK_DELAY_MS)).toHaveLength(0);
     expect(sleep.mock.calls.filter((call) => call[0] === BLE_STEP_DELAY_MS).length).toBe(6);
   });
 
@@ -390,7 +397,7 @@ describe("connectMiniPrinter", () => {
     );
   });
 
-  it("sends a fast raster with 96-byte chunks and 15 ms pacing", async () => {
+  it("sends a fast raster with 96-byte chunks and 45 ms pacing", async () => {
     const written: Written = [];
     const { bluetooth } = mockPrinter(written);
     const sleep = vi.fn(async () => undefined);
@@ -406,7 +413,9 @@ describe("connectMiniPrinter", () => {
     expect(rasterChunks.every((chunk) => chunk.length <= BLE_RASTER_CHUNK_SIZE)).toBe(true);
     expect([...rasterBytes.subarray(0, 8)]).toEqual([0x1d, 0x76, 0x30, 0x00, 0x30, 0x00, height, 0x00]);
     expect([...rasterBytes.subarray(8)]).toEqual([...bytes]);
-    expect(sleep.mock.calls.filter((call) => call[0] === BLE_CHUNK_DELAY_MS)).toHaveLength(rasterChunks.length - 1);
+    expect(sleep.mock.calls.filter((call) => call[0] === BLE_RASTER_CHUNK_DELAY_MS)).toHaveLength(rasterChunks.length - 1);
+    expect(sleep.mock.calls.filter((call) => call[0] === BLE_MID_CHUNK_DELAY_MS)).toHaveLength(0);
+    expect(sleep.mock.calls.filter((call) => call[0] === BLE_CHUNK_DELAY_MS)).toHaveLength(0);
     expect([...written[0]!]).toEqual([0x10, 0xff, 0xf1, 0x03]);
     expect([...written.at(-1)!]).toEqual([0x10, 0xff, 0xf1, 0x45]);
   });
@@ -427,6 +436,7 @@ describe("connectMiniPrinter", () => {
     const sleep = vi.fn(async () => undefined);
     const session = await connectMiniPrinter({ bluetooth, sleep, commandTimeoutMs: 40 });
     written.length = 0;
+    sleep.mockClear();
     withoutResponse.mockClear();
     withResponse.mockClear();
     const height = 6;
@@ -446,6 +456,10 @@ describe("connectMiniPrinter", () => {
     expect(progress.every((item, index) => index === 0 || item.sent >= (progress[index - 1]?.sent ?? 0))).toBe(true);
     expect(progress.at(-1)?.sent).toBe(progress.at(-1)?.total);
     expect(recentPrinterMessages().some((line) => line.includes("val terug op 64 bytes"))).toBe(true);
+    expect(rasterChunks[0]).toHaveLength(BLE_MID_CHUNK_SIZE);
+    expect(sleep.mock.calls.filter((call) => call[0] === BLE_MID_CHUNK_DELAY_MS)).toHaveLength(rasterChunks.length - 1);
+    expect(sleep.mock.calls.filter((call) => call[0] === BLE_RASTER_CHUNK_DELAY_MS)).toHaveLength(0);
+    expect(sleep.mock.calls.filter((call) => call[0] === BLE_CHUNK_DELAY_MS)).toHaveLength(0);
   });
 
   it("steps 96 -> 64 -> 20 when larger writeWithoutResponse packets keep failing", async () => {
@@ -464,6 +478,7 @@ describe("connectMiniPrinter", () => {
     const sleep = vi.fn(async () => undefined);
     const session = await connectMiniPrinter({ bluetooth, sleep, commandTimeoutMs: 40 });
     written.length = 0;
+    sleep.mockClear();
     withoutResponse.mockClear();
     withResponse.mockClear();
     const height = 5;
@@ -484,6 +499,9 @@ describe("connectMiniPrinter", () => {
     expect([...written.at(-1)!]).toEqual([0x10, 0xff, 0xf1, 0x45]);
     expect(recentPrinterMessages().some((line) => line.includes("val terug op 64 bytes"))).toBe(true);
     expect(recentPrinterMessages().some((line) => line.includes("val terug op 20 bytes"))).toBe(true);
+    expect(sleep.mock.calls.filter((call) => call[0] === BLE_CHUNK_DELAY_MS)).toHaveLength(rasterChunks.length - 1);
+    expect(sleep.mock.calls.filter((call) => call[0] === BLE_MID_CHUNK_DELAY_MS)).toHaveLength(0);
+    expect(sleep.mock.calls.filter((call) => call[0] === BLE_RASTER_CHUNK_DELAY_MS)).toHaveLength(0);
   });
 
   it("fails cleanly on a disconnect NetworkError without retrying the chunk ladder", async () => {
